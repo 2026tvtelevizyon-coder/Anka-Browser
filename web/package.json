@@ -1,0 +1,16 @@
+{
+  "name": "anka-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ANKA Browser iç sayfaları ve WebGL/WGSL shader hattı (TypeScript → JavaScript)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "watch": "node build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.3"
+  }
+}

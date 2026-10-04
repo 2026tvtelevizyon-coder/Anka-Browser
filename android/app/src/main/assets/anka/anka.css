@@ -1,0 +1,526 @@
+/*
+ * ANKA Browser — iç sayfa stil dosyası (anka://newtab, anka://settings …)
+ * Chrome benzeri bir görünüm; renkler getInit().themeVars ile gelen
+ * --anka-* değişkenlerinden alınır, aşağıdakiler yalnızca yedek değerlerdir.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+:root {
+    --anka-toolbar: #ffffff;
+    --anka-tabstrip: #dfe1e5;
+    --anka-tab-active: #ffffff;
+    --anka-omnibox: #f1f3f4;
+    --anka-text: #202124;
+    --anka-text-dim: #5f6368;
+    --anka-accent: #1a73e8;
+    --anka-border: #e8eaed;
+    --anka-page: #ffffff;
+    --anka-phoenix: #ff6d00;
+    --anka-success: #188038;
+    --anka-danger: #d93025;
+    --anka-radius: 12px;
+    --anka-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .08);
+    --anka-font: 'Roboto', -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+    --anka-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--anka-page);
+    color: var(--anka-text);
+    font-family: var(--anka-font);
+    font-size: 14px;
+    line-height: 1.5;
+    overscroll-behavior-y: none;
+}
+
+a { color: var(--anka-accent); text-decoration: none; }
+img { max-width: 100%; }
+button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+
+/* ------------------------------------------------------------------- yerleşim */
+
+.anka-shell { display: flex; flex-direction: column; min-height: 100vh; }
+
+.anka-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--anka-toolbar);
+    border-bottom: 1px solid var(--anka-border);
+}
+
+.anka-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    font-size: 15px;
+    color: var(--anka-text);
+    flex: 0 0 auto;
+}
+
+.anka-brand svg { width: 22px; height: 22px; display: block; }
+
+.anka-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    flex: 1 1 auto;
+    scrollbar-width: none;
+}
+.anka-tabs::-webkit-scrollbar { display: none; }
+
+.anka-tab {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border-radius: 999px;
+    color: var(--anka-text-dim);
+    background: transparent;
+    border: 0;
+    font-size: 13px;
+    cursor: pointer;
+}
+.anka-tab:hover { background: var(--anka-omnibox); color: var(--anka-text); }
+.anka-tab.active { background: var(--anka-omnibox); color: var(--anka-text); font-weight: 600; }
+
+.anka-main {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 18px 14px 72px;
+}
+
+.anka-main.wide { max-width: 1040px; }
+
+.anka-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 6px 0 2px;
+}
+
+.anka-subtitle {
+    color: var(--anka-text-dim);
+    font-size: 13px;
+    margin: 0 0 18px;
+}
+
+.anka-section { margin-bottom: 22px; }
+
+.anka-section > h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--anka-text-dim);
+    margin: 0 0 8px 4px;
+    font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------- kart */
+
+.anka-card {
+    background: var(--anka-toolbar);
+    border: 1px solid var(--anka-border);
+    border-radius: var(--anka-radius);
+    box-shadow: var(--anka-shadow);
+    overflow: hidden;
+}
+
+.anka-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--anka-border);
+    min-height: 56px;
+}
+.anka-row:last-child { border-bottom: 0; }
+.anka-row.tappable { cursor: pointer; }
+.anka-row.tappable:hover { background: color-mix(in srgb, var(--anka-omnibox) 60%, transparent); }
+
+.anka-row-icon {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    color: #fff;
+    background: var(--anka-accent);
+    font-size: 14px;
+    overflow: hidden;
+}
+.anka-row-icon img { width: 100%; height: 100%; object-fit: contain; }
+
+.anka-row-body { flex: 1 1 auto; min-width: 0; }
+.anka-row-title {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.anka-row-sub {
+    font-size: 12px;
+    color: var(--anka-text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.anka-row-trailing { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+
+/* -------------------------------------------------------------------- düğme */
+
+.anka-btn {
+    border: 1px solid var(--anka-border);
+    background: var(--anka-toolbar);
+    color: var(--anka-text);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.anka-btn:hover { background: var(--anka-omnibox); }
+.anka-btn.primary {
+    background: var(--anka-accent);
+    border-color: transparent;
+    color: #fff;
+}
+.anka-btn.primary:hover { filter: brightness(1.06); }
+.anka-btn.danger { color: var(--anka-danger); border-color: color-mix(in srgb, var(--anka-danger) 40%, transparent); }
+.anka-btn.ghost { border-color: transparent; background: transparent; }
+.anka-btn.small { padding: 5px 11px; font-size: 12px; }
+.anka-btn:disabled { opacity: .45; cursor: default; }
+
+.anka-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--anka-text-dim);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.anka-icon-btn:hover { background: var(--anka-omnibox); color: var(--anka-text); }
+.anka-icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* --------------------------------------------------------------------- form */
+
+.anka-input, .anka-select, .anka-textarea {
+    width: 100%;
+    background: var(--anka-omnibox);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 10px 12px;
+    outline: none;
+}
+.anka-input:focus, .anka-textarea:focus, .anka-select:focus {
+    border-color: var(--anka-accent);
+    background: var(--anka-toolbar);
+}
+.anka-textarea { min-height: 120px; font-family: ui-monospace, 'Roboto Mono', monospace; font-size: 12px; resize: vertical; }
+
+.anka-inline { display: flex; gap: 8px; align-items: center; }
+.anka-inline > .anka-input { flex: 1 1 auto; }
+
+.anka-label { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: block; }
+.anka-hint { font-size: 12px; color: var(--anka-text-dim); margin-top: 6px; }
+
+/* ------------------------------------------------------------------- anahtar */
+
+.anka-switch {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    flex: 0 0 auto;
+}
+.anka-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.anka-switch span {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--anka-text-dim) 40%, transparent);
+    transition: background .18s ease;
+    pointer-events: none;
+}
+.anka-switch span::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .18s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.anka-switch input:checked + span { background: var(--anka-accent); }
+.anka-switch input:checked + span::after { transform: translateX(20px); }
+
+/* -------------------------------------------------------------------- çipler */
+
+.anka-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--anka-omnibox);
+    color: var(--anka-text-dim);
+    font-size: 11px;
+    font-weight: 600;
+}
+.anka-chip.ok { color: var(--anka-success); }
+.anka-chip.warn { color: var(--anka-phoenix); }
+.anka-chip.err { color: var(--anka-danger); }
+
+/* ----------------------------------------------------------------- boş durum */
+
+.anka-empty {
+    text-align: center;
+    padding: 48px 16px;
+    color: var(--anka-text-dim);
+}
+.anka-empty svg { width: 46px; height: 46px; fill: currentColor; opacity: .5; }
+.anka-empty h3 { color: var(--anka-text); margin: 12px 0 4px; font-size: 16px; }
+.anka-empty p { margin: 0; font-size: 13px; }
+
+/* -------------------------------------------------------------------- sayaç */
+
+.anka-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.anka-stat b { font-size: 22px; }
+.anka-stat span { color: var(--anka-text-dim); font-size: 12px; }
+
+.anka-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+.anka-grid .anka-card { padding: 12px; text-align: left; cursor: pointer; }
+.anka-grid .anka-card:hover { border-color: var(--anka-accent); }
+
+/* -------------------------------------------------------------------- bildirim */
+
+.anka-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%) translateY(20px);
+    background: #323232;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 100;
+    max-width: 90vw;
+}
+.anka-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------------------------------------------------------------- yeni sekme */
+
+body[data-page="newtab"] .anka-main { max-width: 720px; padding-top: 8vh; text-align: center; }
+
+.nt-logo { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 26px; }
+.nt-logo svg { width: 92px; height: 92px; filter: drop-shadow(0 6px 18px rgba(255, 109, 0, .35)); }
+.nt-logo h1 {
+    font-size: 30px;
+    letter-spacing: .28em;
+    margin: 0;
+    font-weight: 800;
+    background: linear-gradient(120deg, #ff6d00, #ea4335, #f29900);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.nt-logo p { margin: 0; color: var(--anka-text-dim); font-size: 12px; letter-spacing: .08em; }
+
+.nt-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--anka-omnibox);
+    border: 1px solid var(--anka-border);
+    border-radius: 999px;
+    padding: 6px 8px 6px 16px;
+    margin: 0 auto 26px;
+    max-width: 560px;
+    box-shadow: var(--anka-shadow);
+}
+.nt-search:focus-within { border-color: var(--anka-accent); }
+.nt-search input {
+    flex: 1 1 auto;
+    border: 0;
+    background: transparent;
+    outline: none;
+    padding: 10px 0;
+    font-size: 15px;
+}
+.nt-search svg { width: 18px; height: 18px; fill: var(--anka-text-dim); flex: 0 0 auto; }
+.nt-engine {
+    border: 0;
+    background: transparent;
+    color: var(--anka-text-dim);
+    font-size: 12px;
+    padding: 6px;
+    cursor: pointer;
+}
+
+.nt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 14px 10px;
+    margin-top: 8px;
+}
+.nt-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+.nt-tile .circle {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 20px;
+    background: var(--anka-accent);
+    overflow: hidden;
+    box-shadow: var(--anka-shadow);
+}
+.nt-tile .circle img { width: 26px; height: 26px; object-fit: contain; }
+.nt-tile span {
+    font-size: 11px;
+    color: var(--anka-text-dim);
+    max-width: 80px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nt-tile:hover span { color: var(--anka-text); }
+
+.nt-recent { margin-top: 30px; text-align: left; }
+.nt-recent h2 { font-size: 12px; color: var(--anka-text-dim); text-transform: uppercase; letter-spacing: .08em; }
+
+/* ------------------------------------------------------------------- logolar */
+
+.anka-phoenix {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+}
+
+/* ------------------------------------------------------------------- kalkan */
+
+.shield-hero {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px;
+}
+.shield-hero .emblem {
+    width: 54px; height: 54px; border-radius: 16px;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--anka-success) 18%, transparent);
+    color: var(--anka-success);
+}
+.shield-hero .emblem.off { background: color-mix(in srgb, var(--anka-danger) 18%, transparent); color: var(--anka-danger); }
+.shield-hero .emblem svg { width: 30px; height: 30px; fill: currentColor; }
+.shield-hero .meta { flex: 1 1 auto; }
+.shield-hero .meta b { display: block; font-size: 16px; }
+.shield-hero .meta small { color: var(--anka-text-dim); }
+
+/* ------------------------------------------------------------------- uzantı */
+
+.ext-head { display: flex; align-items: center; gap: 12px; }
+.ext-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: var(--anka-omnibox);
+    display: grid; place-items: center;
+    overflow: hidden;
+    flex: 0 0 auto;
+}
+.ext-icon img { width: 26px; height: 26px; object-fit: contain; }
+.ext-icon.fallback { background: var(--anka-phoenix); color: #fff; font-weight: 700; }
+
+/* ------------------------------------------------------------------- arama */
+
+.anka-searchbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--anka-omnibox);
+    border-radius: 999px;
+    padding: 8px 14px;
+    margin-bottom: 12px;
+}
+.anka-searchbar input { flex: 1 1 auto; border: 0; background: transparent; outline: none; }
+.anka-searchbar svg { width: 17px; height: 17px; fill: var(--anka-text-dim); }
+
+/* ------------------------------------------------------------------ hata sayfası */
+
+.err-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    text-align: center;
+}
+.err-wrap .icon { width: 64px; height: 64px; fill: var(--anka-phoenix); margin-bottom: 8px; }
+.err-wrap h1 { font-size: 20px; margin: 6px 0; }
+.err-wrap p { color: var(--anka-text-dim); margin: 4px 0; font-size: 13px; }
+.err-wrap code {
+    display: inline-block;
+    background: var(--anka-omnibox);
+    padding: 4px 8px;
+    border-radius: 6px;
+    word-break: break-all;
+    font-size: 12px;
+    margin-top: 8px;
+}
+.err-actions { margin-top: 18px; display: flex; gap: 8px; justify-content: center; }
+
+/* -------------------------------------------------------------------- yardımcı */
+
+.hidden { display: none !important; }
+.mono { font-family: ui-monospace, 'Roboto Mono', monospace; font-size: 12px; }
+.dim { color: var(--anka-text-dim); }
+.center { text-align: center; }
+.mt { margin-top: 12px; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.anka-spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--anka-border);
+    border-top-color: var(--anka-accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

@@ -1,0 +1,16 @@
+{
+  "uboLists": [
+    "annoyances-cookies.txt",
+    "annoyances-others.txt",
+    "easylist.txt",
+    "easyprivacy.txt",
+    "turkiye-adguard.txt",
+    "ublock-badware.txt",
+    "ublock-filters.txt",
+    "ublock-mobile.txt",
+    "ublock-privacy.txt",
+    "ublock-quick-fixes.txt",
+    "ublock-unbreak.txt"
+  ],
+  "builtWith": "tools/fetch_thirdparty.py"
+}

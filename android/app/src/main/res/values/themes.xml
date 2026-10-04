@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ANKA açık tema: sistem çubuğu renkleri de buradan yönetilir -->
+    <style name="AnkaTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/anka_background_light</item>
+        <item name="android:colorAccent">@color/anka_accent</item>
+        <item name="android:colorPrimary">@color/anka_toolbar_light</item>
+        <item name="android:colorPrimaryDark">@color/anka_tabstrip_light</item>
+        <item name="android:textColorPrimary">@color/anka_text_light</item>
+        <item name="android:textColorSecondary">@color/anka_text_secondary_light</item>
+        <item name="android:statusBarColor">@color/anka_tabstrip_light</item>
+        <item name="android:navigationBarColor">@color/anka_toolbar_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="AnkaTheme.Incognito" parent="AnkaTheme">
+        <item name="android:windowBackground">@color/anka_incognito_bar</item>
+        <item name="android:statusBarColor">@color/anka_incognito_bar</item>
+        <item name="android:navigationBarColor">@color/anka_incognito_bar</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Araç çubuğu düğmeleri -->
+    <style name="AnkaToolbarButton">
+        <item name="android:layout_width">@dimen/toolbar_touch</item>
+        <item name="android:layout_height">@dimen/toolbar_touch</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <!-- Sekme değiştirici kartları -->
+    <style name="AnkaCard">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:elevation">1dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+</resources>

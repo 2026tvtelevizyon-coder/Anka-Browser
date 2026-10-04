@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANKA Browser — gece modu; renkler themes.xml tarafından kullanılır -->
+<resources>
+    <color name="anka_phoenix_start">#FFEA4335</color>
+    <color name="anka_phoenix_mid">#FFFBBC04</color>
+    <color name="anka_phoenix_end">#FFFF6D00</color>
+    <color name="anka_surface">#FF2A2B2D</color>
+    <color name="anka_omnibox">#FF303134</color>
+</resources>
