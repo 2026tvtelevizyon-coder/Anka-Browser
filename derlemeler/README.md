@@ -90,3 +90,19 @@ node tools/js_test/run.mjs          # iç sayfaların tarayıcı testleri (39 de
 
 Kaynak koddan yeniden üretilebilir; üçüncü taraf varlıklar `tools/fetch_thirdparty.py`
 tarafından resmî kaynaklardan (GitHub) indirilir.
+
+---
+
+## ANKA 2.0 — GeckoView (Firefox motoru) sürümü
+
+Klasörde ayrıca **yeni nesil** derleme bulunur: `ANKA-Gecko-2.0.0-arm64.apk`.
+
+* Motor: **GeckoView (Mozilla Firefox motoru)** — APK'nın içinde gelir, cihazın
+  WebView'ine bağımlı değildir.
+* Uzantılar: **gerçek WebExtension altyapısı**, kurulum **addons.mozilla.org (AMO)**
+  üzerinden imzalı `.xpi` paketleriyle yapılır.
+* **uBlock Origin paketle gelir** (açılışta kurulur) ve tam gücüyle çalışır.
+* Ayrıntılar: `gecko/README.md` · indirme notları: `derlemeler/GECKO-INDIRME.md`
+
+> 1.0.x (WebView/Chromium) hattı farklı bir imzalama anahtarı kullandığı için
+> 2.0 kurulmadan önce eski ANKA kaldırılmalıdır.
