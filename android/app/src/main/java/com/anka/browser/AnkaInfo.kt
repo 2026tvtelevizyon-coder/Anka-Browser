@@ -9,7 +9,7 @@ import android.content.Context
 object AnkaInfo {
     const val PACKAGE_NAME = "com.anka.browser"
     const val BUILD_DATE = "2026-10-04"
-    const val DEFAULT_VERSION_NAME = "1.0.0"
+    const val DEFAULT_VERSION_NAME = "1.0.1"
 
     fun versionName(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName

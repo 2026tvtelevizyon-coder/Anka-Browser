@@ -29,6 +29,6 @@
     <color name="anka_success">#FF188038</color>
     <color name="anka_phoenix_bg">#FF1A0C0E</color>
     <color name="anka_ink">#FF202124</color>
-    <color name="anka_surface">#FFF7F8F9</color>
+    <color name="anka_surface">#FFF7F8FA</color>
     <color name="anka_omnibox">#FFF1F3F4</color>
 </resources>

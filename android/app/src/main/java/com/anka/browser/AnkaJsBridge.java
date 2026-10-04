@@ -88,6 +88,9 @@ public class AnkaJsBridge {
                     ThemeManager.INSTANCE.resolve(context, prefs)));
             json.put("tabs", new JSONArray(InternalHostHolder.INSTANCE.getImpl() != null
                     ? InternalHostHolder.INSTANCE.getImpl().openTabsJson() : "[]"));
+            json.put("blockedCount", blocker.statsJson().optLong("blocked", 0));
+            json.put("networkRules", blocker.statsJson().optInt("networkRules", 0));
+            json.put("homepageLabel", prefs.getHomepage());
             json.put("installedExtensions", extensions.all().size());
             json.put("ublockInstalled", extensions.byId(ExtensionManager.UBO_ID) != null);
             json.put("buildDate", AnkaInfo.BUILD_DATE);

@@ -33,3 +33,6 @@ __pycache__/
 .vscode/
 
 # NOT: derlemeler/ klasörü bilinçli olarak saklanır — indirilebilir APK buradadır.
+
+# jsdom test koşucusunun bağlantısı (ln -sfn ../../web/node_modules tools/js_test/node_modules)
+/tools/js_test/node_modules

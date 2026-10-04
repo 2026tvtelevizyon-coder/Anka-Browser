@@ -141,50 +141,128 @@
         warning: '<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>',
         plus: '<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>',
         open: '<svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>',
-        bookmark: '<svg viewBox="0 0 24 24"><path d="M19 18l2 1V3a2 2 0 0 0-2-2H8.99A2 2 0 0 0 7 3h10a2 2 0 0 1 2 2v13zM15 5H5a2 2 0 0 0-2 2v16l7-3 7 3V7a2 2 0 0 0-2-2z"/></svg>'
+        bookmark: '<svg viewBox="0 0 24 24"><path d="M19 18l2 1V3a2 2 0 0 0-2-2H8.99A2 2 0 0 0 7 3h10a2 2 0 0 1 2 2v13zM15 5H5a2 2 0 0 0-2 2v16l7-3 7 3V7a2 2 0 0 0-2-2z"/></svg>',
+        chevronLeft: '<svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>',
+        chevronRight: '<svg viewBox="0 0 24 24"><path d="M8.59 16.59 10 18l6-6-6-6-1.41 1.41L13.17 12z"/></svg>',
+        check: '<svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>',
+        home: '<svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>',
+        lock: '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM9 8V6a3 3 0 0 1 6 0v2H9z"/></svg>',
+        spark: '<svg viewBox="0 0 24 24"><path d="M12 2 9.5 8.5 3 11l6.5 2.5L12 20l2.5-6.5L21 11l-6.5-2.5z"/></svg>'
     };
 
     // ------------------------------------------------------------------- kabuk
 
-    var NAV = [
-        { id: 'newtab', label: 'Yeni sekme', url: 'anka://newtab' },
-        { id: 'history', label: 'Geçmiş', url: 'anka://history' },
-        { id: 'bookmarks', label: 'Yer imleri', url: 'anka://bookmarks' },
-        { id: 'downloads', label: 'İndirilenler', url: 'anka://downloads' },
-        { id: 'shield', label: 'Kalkan', url: 'anka://shield' },
-        { id: 'extensions', label: 'Uzantılar', url: 'anka://extensions' },
-        { id: 'settings', label: 'Ayarlar', url: 'anka://settings' }
-    ];
+    var PAGE_TITLES = {
+        history: 'Geçmiş',
+        bookmarks: 'Yer imleri',
+        downloads: 'İndirilenler',
+        shield: 'ANKA Kalkanı',
+        extensions: 'Eklentiler',
+        settings: 'Ayarlar',
+        about: 'Hakkında'
+    };
 
+    /**
+     * Uygulama kabuğu: gerçek bir tarayıcı ekranı gibi davranır — sitedeki
+     * sekme çubuğu yerine başlık çubuğu (app bar) ve içerik alanı.
+     * Yeni sekme sayfası tam ekran (hero) çizilir.
+     */
     function buildShell(page) {
         var root = document.getElementById('anka-root');
         if (!root) return null;
-        var tabs = NAV.map(function (item) {
-            var cls = 'anka-tab' + (item.id === page ? ' active' : '');
-            return '<button class="' + cls + '" data-url="' + item.url + '">' +
-                esc(item.label) + '</button>';
-        }).join('');
-        root.innerHTML =
-            '<div class="anka-shell">' +
-            '<header class="anka-header">' +
-            '<div class="anka-brand">' + PHOENIX_SVG + '<span>ANKA</span></div>' +
-            '<nav class="anka-tabs">' + tabs + '</nav>' +
-            '<button class="anka-icon-btn" data-url="anka://settings" title="Ayarlar">' + ICONS.settings + '</button>' +
-            '</header>' +
-            '<main class="anka-main" id="anka-main"></main>' +
-            '</div>';
-        root.addEventListener('click', function (event) {
-            var target = event.target.closest('[data-url]');
-            if (!target) return;
-            var url = target.getAttribute('data-url');
-            if (url) call('openUrl', url);
-        });
+        var title = PAGE_TITLES[page];
+        var bar = title
+            ? '<header class="appbar">' +
+              '<button class="appbar-icon" data-url="anka://newtab" aria-label="Geri">' +
+              ICONS.chevronLeft + '</button>' +
+              '<h1 class="appbar-title">' + esc(title) + '</h1>' +
+              '<button class="appbar-icon" data-url="anka://settings" aria-label="Ayarlar">' +
+              ICONS.settings + '</button>' +
+              '</header>'
+            : '';
+        root.innerHTML = '<div class="anka-shell' + (title ? '' : ' anka-hero-shell') + '">' +
+            bar + '<main class="anka-main" id="anka-main"></main></div>';
         return document.getElementById('anka-main');
+    }
+
+    // ------------------------------------------------------- alt seçim penceresi
+
+    var pickers = Object.create(null);
+    var activePicker = null;
+
+    /** Bir ayar için seçenek listesi tanımlar (Ayarlar sayfası kullanır). */
+    function definePicker(key, config) {
+        pickers[key] = config;
+    }
+
+    function closeSheet() {
+        var sheet = document.querySelector('.anka-sheet-backdrop');
+        if (sheet) sheet.remove();
+        activePicker = null;
+        document.documentElement.classList.remove('sheet-open');
+    }
+
+    function openSheet(key) {
+        var config = pickers[key];
+        if (!config) return;
+        closeSheet();
+        activePicker = { key: key, config: config };
+        var current = config.current;
+        var options = config.options.map(function (option) {
+            var active = String(option.value) === String(current);
+            return '<button class="sheet-option' + (active ? ' active' : '') +
+                '" data-value="' + esc(option.value) + '" data-label="' + esc(option.label) + '">' +
+                '<span class="sheet-option-label">' + esc(option.label) +
+                (option.hint ? '<span class="sheet-option-hint">' + esc(option.hint) + '</span>' : '') +
+                '</span>' + (active ? ICONS.check : '') + '</button>';
+        }).join('');
+        var backdrop = document.createElement('div');
+        backdrop.className = 'anka-sheet-backdrop';
+        backdrop.innerHTML = '<div class="anka-sheet" role="dialog">' +
+            (config.title ? '<h2 class="sheet-title">' + esc(config.title) + '</h2>' : '') +
+            (config.description ? '<p class="sheet-desc">' + esc(config.description) + '</p>' : '') +
+            '<div class="sheet-options">' + options + '</div>' +
+            '</div>';
+        backdrop.addEventListener('click', function (event) {
+            if (event.target === backdrop) closeSheet();
+        });
+        document.body.appendChild(backdrop);
+        document.documentElement.classList.add('sheet-open');
+    }
+
+    function applyPickerChoice(value, label) {
+        if (!activePicker) return;
+        var key = activePicker.key;
+        var handler = activePicker.config.onPick;
+        closeSheet();
+        if (typeof handler === 'function') {
+            handler(value, label);
+        } else {
+            call('setSetting', key, value);
+            if (label) toast(label);
+            refresh();
+        }
     }
 
     // ------------------------------------------------------------------ başlat
 
+    var currentController = null;
+
+    /** Etkin iç sayfayı yeniden çizer (ayar değişikliklerinden sonra). */
+    function refresh() {
+        initData = call('getInit') || initData;
+        applyTheme(initData);
+        if (typeof currentController === 'function') {
+            try {
+                currentController(global.ANKA.ctx);
+            } catch (e) {
+                console.error('[ANKA] yeniden çizim hatası: ' + e.message);
+            }
+        }
+    }
+
     function start(controller) {
+        currentController = controller;
         initData = call('getInit') || {};
         applyTheme(initData);
         var page = document.body.getAttribute('data-page') || 'newtab';
@@ -200,6 +278,9 @@
             call: call,
             esc: esc,
             host: hostOf,
+            definePicker: definePicker,
+            sheet: openSheet,
+            closeSheet: closeSheet,
             color: colorFor,
             initials: initials,
             date: formatDate,
@@ -227,10 +308,49 @@
         }
         // Ayarlar değişince sayfayı tazele
         ctx.on('settingsChanged', function () {
-            initData = call('getInit') || initData;
-            applyTheme(initData);
+            refresh();
         });
+
+        // Tek tıklama delegasyonu: sayfa denetleyicileri kendi
+        // dinleyicilerini eklemez, aksi hâlde eylemler iki kez çalışır.
+        if (!delegationReady) {
+            delegationReady = true;
+            document.addEventListener('click', onDocumentClick, false);
+        }
     }
+
+    var delegationReady = false;
+
+    function onDocumentClick(event) {
+        var sheetOption = event.target.closest('.sheet-option');
+        if (sheetOption) {
+            event.preventDefault();
+            applyPickerChoice(sheetOption.getAttribute('data-value'),
+                sheetOption.getAttribute('data-label'));
+            return;
+        }
+        if (event.target.classList && event.target.classList.contains('anka-sheet-backdrop')) {
+            closeSheet();
+            return;
+        }
+        var pick = event.target.closest('[data-pick]');
+        if (pick) {
+            event.preventDefault();
+            openSheet(pick.getAttribute('data-pick'));
+            return;
+        }
+        var target = event.target.closest('[data-url], [data-tab-url]');
+        if (!target) return;
+        var url = target.getAttribute('data-url') || target.getAttribute('data-tab-url');
+        if (!url) return;
+        event.preventDefault();
+        call('openUrl', url);
+    }
+
+    // Escape ile pencereyi kapat
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeSheet();
+    });
 
     // Köprüden gelen olaylar (AnkaJsBridge.emitEvent)
     global.AnkaInternalEvent = function (event, payloadJson) {
@@ -249,6 +369,10 @@
     global.ANKA = {
         call: call,
         start: start,
+        refresh: refresh,
+        sheet: openSheet,
+        definePicker: definePicker,
+        closeSheet: closeSheet,
         esc: esc,
         host: hostOf,
         toast: toast,

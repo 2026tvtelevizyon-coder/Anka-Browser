@@ -13,7 +13,7 @@ ANKA Browser — APK doğrulayıcı (saf Python, bağımlılıksız)
   5. Gerekli varlıklar (uBlock Origin, filtre listeleri, iç sayfalar, shader'lar)
 
 Kullanım:
-    python3 tools/verify_apk.py release/ANKA-Browser-1.0.0.apk
+    python3 tools/verify_apk.py release/ANKA-Browser-1.0.1.apk
 """
 
 from __future__ import annotations
@@ -139,7 +139,7 @@ def check_signature(apk: Path) -> None:
 
 
 def main() -> int:
-    apk = Path(sys.argv[1] if len(sys.argv) > 1 else "release/ANKA-Browser-1.0.0.apk")
+    apk = Path(sys.argv[1] if len(sys.argv) > 1 else "release/ANKA-Browser-1.0.1.apk")
     if not apk.exists():
         print(f"{ERR} dosya yok: {apk}")
         return 1

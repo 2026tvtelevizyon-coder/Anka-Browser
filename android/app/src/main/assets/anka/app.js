@@ -15,17 +15,37 @@
         // ------------------------------------------------------------ yeni sekme
         newtab: function (ctx) {
             var engine = ctx.init.searchEngineName || 'DuckDuckGo';
+            var blocked = ctx.init.blockedCount || 0;
+
             ctx.main.innerHTML =
+                '<section class="hero">' +
+                '<div class="hero-glow" aria-hidden="true"></div>' +
                 '<div class="nt-logo">' + ctx.phoenix +
-                '<h1>ANKA</h1><p>GİZLİLİK ODAKLI TARAYICI</p></div>' +
-                '<form class="nt-search" id="nt-form">' + ctx.icons.search +
+                '<h1>ANKA</h1>' +
+                '<p>Gizlilik odaklı tarayıcı</p></div>' +
+
+                '<form class="nt-search" id="nt-form" role="search">' +
+                '<span class="nt-search-icon">' + ctx.icons.search + '</span>' +
                 '<input id="nt-input" type="text" autocomplete="off" enterkeyhint="go" ' +
-                'placeholder="Ara veya adres yaz — ' + ctx.esc(engine) + '">' +
-                '<button class="nt-engine" type="button" id="nt-engine">' + ctx.esc(engine) + '</button>' +
+                'inputmode="search" spellcheck="false" aria-label="Ara veya adres yaz" ' +
+                'placeholder="Ara veya adres yaz">' +
+                '<button class="nt-engine" type="button" id="nt-engine" ' +
+                'title="Arama motorunu değiştir">' + ctx.esc(engine) + '</button>' +
                 '</form>' +
+
+                '<div class="nt-quick" id="nt-quick"></div>' +
                 '<div class="nt-grid" id="nt-grid"></div>' +
+
+                '<button class="nt-shield" data-url="anka://shield">' +
+                '<span class="nt-shield-icon">' + ctx.icons.shield + '</span>' +
+                '<span class="nt-shield-body"><b>ANKA Kalkanı açık</b>' +
+                '<em>' + (blocked ? Number(blocked).toLocaleString('tr-TR') +
+                    ' istek engellendi' : 'Reklam ve izleyiciler engelleniyor') + '</em></span>' +
+                '<span class="nt-shield-go">' + ctx.icons.chevronRight + '</span></button>' +
+
                 '<div class="nt-recent"><h2>Son sekmeler</h2>' +
-                '<div class="anka-card" id="nt-tabs"></div></div>';
+                '<div class="anka-card" id="nt-tabs"></div></div>' +
+                '</section>';
 
             var form = document.getElementById('nt-form');
             var input = document.getElementById('nt-input');
@@ -36,52 +56,57 @@
                 // Adres mi arama mı olduğuna ana aktivite karar verir (Urls.fromUserInput)
                 ctx.call('openUrl', text);
             });
-            document.getElementById('nt-engine').addEventListener('click', function () {
+            document.getElementById('nt-engine').addEventListener('click', function (event) {
+                event.preventDefault();
                 ctx.call('openUrl', 'anka://settings');
             });
-            input.focus();
+
+            document.getElementById('nt-quick').innerHTML = [
+                { url: 'anka://history', icon: ctx.icons.history, label: 'Geçmiş' },
+                { url: 'anka://bookmarks', icon: ctx.icons.bookmark, label: 'Yer imleri' },
+                { url: 'anka://downloads', icon: ctx.icons.download, label: 'İndirmeler' },
+                { url: 'anka://extensions', icon: ctx.icons.extension, label: 'Eklentiler' }
+            ].map(function (item) {
+                return '<button class="nt-quick-item" data-url="' + item.url + '">' +
+                    '<span class="nt-quick-icon">' + item.icon + '</span>' +
+                    '<span>' + ctx.esc(item.label) + '</span></button>';
+            }).join('');
 
             var grid = document.getElementById('nt-grid');
             var sites = (ctx.call('getTopSites') || {}).items || [];
             if (!sites.length) {
-                grid.innerHTML = '<div class="anka-hint" style="grid-column:1/-1">' +
-                    'Sık kullandığınız siteler burada görünecek.</div>';
+                grid.innerHTML = '<div class="anka-hint center">Sık kullandığınız siteler burada görünecek.</div>';
             } else {
-                grid.innerHTML = sites.map(function (site) {
+                grid.innerHTML = sites.slice(0, 8).map(function (site) {
                     var host = site.host || ctx.host(site.url);
-                    return '<div class="nt-tile" data-url="' + ctx.esc(site.url || ('https://' + host)) + '">' +
-                        '<div class="circle" style="background:' + ctx.color(host) + '">' +
-                        ctx.esc((host.charAt(0) || 'A').toUpperCase()) + '</div>' +
-                        '<span>' + ctx.esc(host) + '</span></div>';
+                    return '<button class="nt-tile" data-url="' +
+                        ctx.esc(site.url || ('https://' + host)) + '">' +
+                        '<span class="circle" style="background:' + ctx.color(host) + '">' +
+                        ctx.esc((host.charAt(0) || 'A').toUpperCase()) + '</span>' +
+                        '<span class="nt-tile-host">' + ctx.esc(host) + '</span></button>';
                 }).join('');
             }
 
             var list = document.getElementById('nt-tabs');
             var tabs = (ctx.call('getTabs') || {}).items || [];
-            if (!tabs.length) {
+            var others = tabs.filter(function (tab) { return !tab.active; });
+            if (!others.length) {
                 list.innerHTML = '<div class="anka-row"><div class="anka-row-body">' +
-                    '<div class="anka-row-sub">Açık sekme yok</div></div></div>';
+                    '<div class="anka-row-sub">Açık başka sekme yok</div></div></div>';
             } else {
-                list.innerHTML = tabs.map(function (tab) {
-                    return '<div class="anka-row tappable" data-tab="' + ctx.esc(tab.id) +
-                        '" data-tab-url="' + ctx.esc(tab.realUrl || tab.url) + '">' +
+                list.innerHTML = others.slice(0, 5).map(function (tab) {
+                    return '<div class="anka-row tappable" data-tab-url="' +
+                        ctx.esc(tab.realUrl || tab.url) + '">' +
                         '<div class="anka-row-icon" style="background:' +
                         (tab.incognito ? '#5F6368' : ctx.color(ctx.host(tab.url))) + '">' +
-                        (tab.incognito ? '◍' : ctx.esc(ctx.initials(tab.url))) + '</div>' +
+                        (tab.incognito ? '&#9673;' : ctx.esc(ctx.initials(tab.url))) + '</div>' +
                         '<div class="anka-row-body"><div class="anka-row-title">' +
                         ctx.esc(tab.title || 'Yeni sekme') + '</div>' +
-                        '<div class="anka-row-sub">' + ctx.esc(tab.url) + '</div></div></div>';
+                        '<div class="anka-row-sub">' + ctx.esc(tab.url) + '</div></div>' +
+                        '<span class="anka-row-chevron">' + ctx.icons.chevronRight + '</span></div>';
                 }).join('');
             }
-            document.body.addEventListener('click', function (event) {
-                var tile = event.target.closest('[data-url]');
-                if (tile) {
-                    ctx.call('openUrl', tile.getAttribute('data-url'));
-                    return;
-                }
-                var row = event.target.closest('[data-tab]');
-                if (row) ctx.call('openUrl', row.getAttribute('data-tab-url'));
-            });
+            // Not: tıklamalar anka.js içindeki tek delegasyon noktasında karşılanır.
         },
 
         // ---------------------------------------------------------------- geçmiş
@@ -143,10 +168,8 @@
                     var parts = del.getAttribute('data-del').split('|');
                     ctx.call('deleteHistory', parts[0], parts[1] || '');
                     load();
-                    return;
                 }
-                var row = event.target.closest('[data-url]');
-                if (row) ctx.call('openUrl', row.getAttribute('data-url'));
+                // satır tıklamaları anka.js delegasyonunda karşılanır
             });
             load();
         },
@@ -180,7 +203,7 @@
                         '<div class="anka-row-title">' + ctx.esc(item.title || item.url) + '</div>' +
                         '<div class="anka-row-sub">' + ctx.esc(item.url) + '</div></div>' +
                         '<div class="anka-row-trailing">' +
-                        '<button class="anka-icon-btn" data-open="' + ctx.esc(item.url) + '">' +
+                        '<button class="anka-icon-btn" data-url="' + ctx.esc(item.url) + '">' +
                         ctx.icons.open + '</button>' +
                         '<button class="anka-icon-btn" data-del="' + ctx.esc(item.url) + '">' +
                         ctx.icons.delete + '</button></div></div>';
@@ -203,13 +226,7 @@
                     load();
                     return;
                 }
-                var open = event.target.closest('[data-open]');
-                if (open) {
-                    ctx.call('openUrl', open.getAttribute('data-open'));
-                    return;
-                }
-                var row = event.target.closest('[data-url]');
-                if (row) ctx.call('openUrl', row.getAttribute('data-url'));
+                // satır tıklamaları anka.js delegasyonunda karşılanır
             });
             load();
             ctx.on('bookmarksChanged', load);
@@ -527,17 +544,37 @@
                     '<input type="checkbox" data-setting="' + id + '"' + (checked ? ' checked' : '') +
                     '><span></span></label></div></div>';
             }
+            /**
+             * Dokunulabilir seçim satırı: tıklanınca alt pencereden seçenek
+             * listesi açılır (native <select> yerine tarayıcıya yakışan yol).
+             */
             function selectRow(id, title, sub, options, current) {
-                var opts = options.map(function (option) {
-                    return '<option value="' + ctx.esc(option.value) + '"' +
-                        (option.value === current ? ' selected' : '') + '>' +
-                        ctx.esc(option.label) + '</option>';
-                }).join('');
-                return '<div class="anka-row"><div class="anka-row-body">' +
+                var currentLabel = (options.filter(function (option) {
+                    return String(option.value) === String(current);
+                })[0] || options[0] || {}).label || '';
+                ctx.definePicker(id, {
+                    title: title,
+                    description: sub,
+                    options: options,
+                    current: current,
+                    onPick: function (value, label) {
+                        var result = ctx.call('setSetting', id, value);
+                        if (result && result.ok === false) {
+                            ctx.toast('Ayar kaydedilemedi');
+                            return;
+                        }
+                        ctx.toast(label + ' seçildi');
+                        ctx.fire('settingsChanged');
+                    }
+                });
+                return '<div class="anka-row tappable" data-pick="' + id + '">' +
+                    '<div class="anka-row-body">' +
                     '<div class="anka-row-title">' + ctx.esc(title) + '</div>' +
                     '<div class="anka-row-sub">' + ctx.esc(sub) + '</div></div>' +
-                    '<div class="anka-row-trailing"><select class="anka-select" data-setting="' + id +
-                    '" style="width:auto">' + opts + '</select></div></div>';
+                    '<div class="anka-row-trailing">' +
+                    '<span class="anka-row-value">' + ctx.esc(currentLabel) + '</span>' +
+                    '<span class="anka-row-chevron">' + ctx.icons.chevronRight + '</span>' +
+                    '</div></div>';
             }
             function textRow(id, title, sub, value, placeholder) {
                 return '<div class="anka-row"><div class="anka-row-body">' +
@@ -634,16 +671,13 @@
                 if (result && result.ok) {
                     ctx.toast('Ayar kaydedildi');
                     settings = ctx.call('getSettings') || settings;
-                    if (key === 'theme' || key === 'toolbarPosition') ctx.call('refreshChrome');
-                    if (key === 'adblockEnabled' || key === 'cosmeticFiltering' ||
+                    // Tema/araç çubuğu ve kalkan değişiklikleri anında uygulanır.
+                    if (key === 'theme' || key === 'toolbarPosition' ||
+                        key === 'adblockEnabled' || key === 'cosmeticFiltering' ||
                         key === 'blockTrackersOnly') {
-                        ctx.call('setSetting', key, value);
+                        ctx.call('refreshChrome');
                     }
                 }
-            });
-            ctx.main.addEventListener('click', function (event) {
-                var url = event.target.closest('[data-url]');
-                if (url) ctx.call('openUrl', url.getAttribute('data-url'));
             });
             document.getElementById('clear-data').addEventListener('click', function () {
                 if (!confirm('Geçmiş ve indirme listesi temizlensin mi?')) return;

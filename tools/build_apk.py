@@ -53,8 +53,8 @@ NATIVE_TOOLS = TOOLS / "native"
 
 PACKAGE = "com.anka.browser"
 APP_NAME = "ANKA"
-VERSION_NAME = "1.0.0"
-VERSION_CODE = 1
+VERSION_NAME = "1.0.1"
+VERSION_CODE = 2
 
 C_OK, C_WARN, C_ERR, C_DIM = "\033[32m", "\033[33m", "\033[31m", "\033[2m"
 C_B, C_R = "\033[1m", "\033[0m"

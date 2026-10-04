@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ANKA Browser — araç çubuğu: geri, ileri, adres çubuğu (kilit simgesi + yenile),
-  sekme sayısı ve menü. Üst ya da alt yuvaya çalışma zamanında eklenir.
+  ANKA Browser — araç çubuğu (üst/alt yuvaya yerleştirilir).
+
+  Yerleşim gerçek bir mobil tarayıcı gibi: geri/ileri, kalkan göstergeli adres
+  çubuğu (kilit + yenile), sekme sayacı ve menü.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/toolbar_root"
@@ -9,21 +11,22 @@
     android:layout_height="@dimen/toolbar_height"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="4dp"
-    android:paddingEnd="4dp"
-    android:background="@color/anka_toolbar_light"
-    android:elevation="3dp">
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp"
+    android:background="@color/anka_toolbar_light">
 
     <ImageButton
         android:id="@+id/btn_back"
         style="@style/AnkaToolbarButton"
         android:src="@drawable/ic_arrow_back"
+        android:tint="@color/anka_text_light"
         android:contentDescription="@string/back" />
 
     <ImageButton
         android:id="@+id/btn_forward"
         style="@style/AnkaToolbarButton"
         android:src="@drawable/ic_arrow_forward"
+        android:tint="@color/anka_text_light"
         android:contentDescription="@string/forward" />
 
     <LinearLayout
@@ -32,20 +35,20 @@
         android:layout_height="@dimen/omnibox_height"
         android:layout_weight="1"
         android:layout_marginStart="2dp"
-        android:layout_marginEnd="2dp"
+        android:layout_marginEnd="4dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@drawable/bg_omnibox"
-        android:paddingStart="10dp"
-        android:paddingEnd="4dp">
+        android:paddingStart="9dp"
+        android:paddingEnd="3dp">
 
         <ImageView
             android:id="@+id/omnibox_security"
-            android:layout_width="15dp"
-            android:layout_height="15dp"
-            android:alpha="0.7"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:alpha="0.75"
             android:src="@drawable/ic_lock"
-            android:tint="@color/anka_text_secondary_light"
+            android:tint="@color/anka_text_light"
             android:contentDescription="@string/site_info" />
 
         <EditText
@@ -53,7 +56,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="7dp"
             android:background="@null"
             android:hint="@string/search_or_type"
             android:imeOptions="actionGo|flagNoExtractUi"
@@ -62,6 +65,7 @@
             android:selectAllOnFocus="true"
             android:textSize="15sp"
             android:textColor="@color/anka_text_light"
+            android:textColorHighlight="@color/anka_accent"
             android:textColorHint="@color/anka_text_secondary_light" />
 
         <ImageButton
@@ -72,21 +76,20 @@
             android:padding="7dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_refresh"
-            android:tint="@color/anka_text_secondary_light"
+            android:tint="@color/anka_text_light"
             android:contentDescription="@string/reload" />
     </LinearLayout>
 
     <FrameLayout
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless">
+        android:layout_width="44dp"
+        android:layout_height="44dp">
 
         <ImageButton
             android:id="@+id/btn_tabs"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@null"
-            android:padding="10dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="11dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_tab"
             android:tint="@color/anka_text_light"
@@ -97,7 +100,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:minWidth="12dp"
+            android:minWidth="11dp"
             android:gravity="center"
             android:text="1"
             android:textColor="@color/anka_text_light"

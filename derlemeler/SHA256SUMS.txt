@@ -1,1 +1,1 @@
-a98e1fee68950a9af8197958e701ddcf9204fd96a739ac2d48f82b88791f991d  ANKA-Browser-1.0.0.apk
+36e2e5382c01f8b7de619f4dac2f5e8d6fa0dcbe9f6a5ea6251f86e2b79e8564  ANKA-Browser-1.0.1.apk

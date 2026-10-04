@@ -20,6 +20,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -31,6 +32,7 @@ import android.os.Message
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -52,6 +54,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupWindow
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
@@ -265,11 +268,27 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
             true
         }
 
+        // Klavyedeki Git/Ara/Enter tuşlarının tümü aramayı başlatır. Bazı
+        // klavyeler eylem kimliği yerine Enter olayı gönderir; ikisi de
+        // karşılanır (ACTION_UP dahil).
         omnibox.setOnEditorActionListener { _, actionId, event ->
-            val isGo = actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH
-            val isEnter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER &&
-                event.action == KeyEvent.ACTION_DOWN
-            if (isGo || isEnter) {
+            val goActions = setOf(
+                EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEARCH,
+                EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_SEND,
+                EditorInfo.IME_ACTION_UNSPECIFIED, EditorInfo.IME_ACTION_NEXT)
+            val fromAction = actionId in goActions
+            val fromKey = event != null &&
+                (event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                    event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+            if (fromAction || fromKey) {
+                navigateFromOmnibox(omnibox.text.toString())
+                true
+            } else false
+        }
+        // Donanım klavyesi / bazı yazılım klavyeleri için ek güvence
+        omnibox.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_UP &&
+                (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                 navigateFromOmnibox(omnibox.text.toString())
                 true
             } else false
@@ -293,11 +312,16 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
 
     private fun navigateFromOmnibox(input: String) {
         hideSuggestions()
-        val tab = activeTab() ?: return
         val url = Urls.fromUserInput(input, prefs.searchEngine)
         omnibox.clearFocus()
         hideKeyboard()
-        loadUrlInTab(tab, url)
+        val tab = activeTab()
+        if (tab == null) {
+            // Sekme kalmamışsa (nadiren) yeni sekmede aç — arama kaybolmasın.
+            openTab(url, foreground = true)
+        } else {
+            loadUrlInTab(tab, url)
+        }
     }
 
     private fun hideKeyboard() {
@@ -323,6 +347,10 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
         suggestionUrls.clear()
         val engine = prefs.searchEngine
 
+        if (!prefs.searchSuggestions) {
+            hideSuggestions()
+            return
+        }
         items.add("${getString(R.string.search_or_type)}: “$query” (${engine.name})")
         suggestionUrls.add("search")
 
@@ -415,30 +443,54 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
                 divider = ColorDrawable(Color.TRANSPARENT)
                 setPadding(0, 8, 0, 8)
             }
-            val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
+            // Satır renkleri etkin temadan gelir; koyu temada beyaz kutu
+            // üzerine beyaz yazı görünmesini engeller.
+            val adapter = object : ArrayAdapter<String>(
+                this, android.R.layout.simple_list_item_1, ArrayList<String>()) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = super.getView(position, convertView, parent)
+                    if (view is TextView) {
+                        view.setTextColor(theme.textPrimary)
+                        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                        view.setPadding(view.paddingLeft, (10 * resources.displayMetrics.density).toInt(),
+                            view.paddingRight, (10 * resources.displayMetrics.density).toInt())
+                    }
+                    return view
+                }
+            }
             list.adapter = adapter
             list.setOnItemClickListener { _, _, position, _ ->
                 if (position < suggestionUrls.size) {
                     val target = suggestionUrls[position]
+                    val url = if (target == "search")
+                        Urls.buildSearchUrl(omnibox.text.toString(), prefs.searchEngine)
+                    else target
                     val tab = activeTab()
-                    if (tab != null) {
-                        val url = if (target == "search")
-                            Urls.buildSearchUrl(omnibox.text.toString(), prefs.searchEngine)
-                        else target
-                        loadUrlInTab(tab, url)
-                    }
+                    if (tab != null) loadUrlInTab(tab, url) else openTab(url, foreground = true)
                 }
                 hideSuggestions()
                 omnibox.clearFocus()
                 hideKeyboard()
             }
+            // ÖNEMLİ: pencere odaklanabilir (focusable) olursa adres çubuğundan
+            // odağı ve klavyeyi çalar; kullanıcı yazmaya devam edemez. Bu yüzden
+            // odaklanamaz pencere kullanılır ve klavye açık kalır.
+            list.isFocusable = false
+            list.itemsCanFocus = false
+            list.isClickable = true
             val window = PopupWindow(list, ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+                ViewGroup.LayoutParams.WRAP_CONTENT, false).apply {
                 isOutsideTouchable = true
+                isFocusable = false
+                inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
                 setBackgroundDrawable(ColorDrawable(Color.WHITE))
                 elevation = 8f
             }
-            window.setOnDismissListener { hideSuggestions() }
+            window.setOnDismissListener {
+                suggestionsWindow = null
+                suggestionsAdapter = null
+                suggestionUrls.clear()
+            }
             suggestionsAdapter = adapter
             suggestionsWindow = window
         }
@@ -446,6 +498,13 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
         suggestionsAdapter?.addAll(items)
         suggestionsAdapter?.notifyDataSetChanged()
         suggestionsWindow?.setBackgroundDrawable(ColorDrawable(theme.toolbarBg))
+        // Pencere ekranı kaplamasın: en çok ekranın yarısı kadar yükseklik.
+        val density = resources.displayMetrics.density
+        val rowHeight = (46 * density).toInt()
+        val maxRows = ((resources.displayMetrics.heightPixels * 0.5f) / rowHeight).toInt()
+            .coerceIn(3, 8)
+        suggestionsWindow?.height =
+            minOf(items.size, maxRows) * rowHeight + (16 * density).toInt()
         try {
             suggestionsWindow?.showAsDropDown(omnibox, -8, 6)
         } catch (e: Exception) {
@@ -509,10 +568,13 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
     }
 
     fun openTab(url: String, foreground: Boolean, incognito: Boolean = false): String {
+        // Adres biçimlendirilmeden yüklenirse "example.com" gibi girdiler
+        // WebView hatasına düşer; burada güvence altına alınır.
+        val target = if (Urls.isInternal(url)) url else Urls.normalize(url)
         val webView = createWebView(incognito)
         val id = "tab-${++counter}"
         val tab = BrowserTab(id, incognito, webView)
-        tab.displayUrl = Urls.toInternalDisplay(url) ?: url
+        tab.displayUrl = Urls.toInternalDisplay(target) ?: target
         webView.addJavascriptInterface(ExtensionApiBridge(extensions.runtime, webView, "", false),
             "AnkaExtPage")
         val bridge = AnkaJsBridge(this, this, prefs, store, extensions, blocker)
@@ -539,7 +601,7 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
         } else {
             webView.visibility = View.GONE
         }
-        loadUrlInTab(tab, url)
+        loadUrlInTab(tab, target)
         updateToolbarState()
         SyncBus.notifyTabs()
         extensions.runtime.notifyTabsChanged()
@@ -833,37 +895,135 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
 
     // ------------------------------------------------------------------ ana menü
 
+    /**
+     * Ana menü — sistem listesi yerine gerçek bir alt sayfa (bottom sheet):
+     * simgeli, gruplanmış, kaydırılabilir satırlar.
+     */
     private fun showMainMenu(anchor: View) {
         val tab = activeTab() ?: return
-        val items = mutableListOf<String>()
-        val actions = mutableListOf<() -> Unit>()
+        val sheet = LayoutInflater.from(this).inflate(R.layout.menu_sheet, null, false)
+        val dialog = android.app.Dialog(this).apply {
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+            setContentView(sheet)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            window?.setGravity(android.view.Gravity.BOTTOM)
+            window?.attributes = (window?.attributes ?: WindowManager.LayoutParams()).apply {
+                dimAmount = 0.45f
+                flags = flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            }
+            setCanceledOnTouchOutside(true)
+        }
+        val list = sheet.findViewById<LinearLayout>(R.id.menu_sheet_list)
+        val title = sheet.findViewById<TextView>(R.id.menu_sheet_title)
+        val sub = sheet.findViewById<TextView>(R.id.menu_sheet_sub)
+        val scroller = sheet.findViewById<ScrollView>(R.id.menu_sheet_scroll)
+        title.text = tab.title.ifBlank {
+            Urls.forDisplay(tab.displayUrl).ifBlank { getString(R.string.app_name) }
+        }
+        sub.text = Urls.forDisplay(tab.displayUrl).ifBlank { getString(R.string.new_tab) }
 
-        items.add("Yeni sekme"); actions.add { openTab(Urls.NEW_TAB, foreground = true) }
-        items.add("Yeni gizli sekme")
-        actions.add { openTab(Urls.NEW_TAB, foreground = true, incognito = true) }
-        items.add("Yer imlerine ekle")
-        actions.add { addBookmarkForCurrent(tab) }
-        items.add("Geçmiş"); actions.add { openTab(Urls.HISTORY, foreground = true) }
-        items.add("Yer imleri"); actions.add { openTab(Urls.BOOKMARKS, foreground = true) }
-        items.add("İndirilenler"); actions.add { openTab(Urls.DOWNLOADS, foreground = true) }
-        items.add("Uzantılar"); actions.add { openTab(Urls.EXTENSIONS, foreground = true) }
-        items.add("ANKA Kalkanı"); actions.add { openTab(Urls.SHIELD, foreground = true) }
-        items.add(getString(R.string.find_in_page)); actions.add { showFindBar() }
-        items.add("Masaüstü sitesi: " + if (tab.desktopMode) "açık" else "kapalı")
-        actions.add { toggleDesktopMode(tab) }
-        items.add("Sayfayı paylaş"); actions.add { shareText(tab.displayUrl) }
-        items.add(getString(R.string.copy_link)); actions.add { copyToClipboard(tab.displayUrl) }
-        items.add("Yazı boyutu: %${tab.textZoom}"); actions.add { cycleTextZoom(tab) }
-        items.add("Ayarlar"); actions.add { openTab(Urls.SETTINGS, foreground = true) }
-        items.add("Hakkında"); actions.add { openTab(Urls.ABOUT, foreground = true) }
-        items.add("Sekmeyi kapat"); actions.add { closeTab(tab.id) }
-        items.add("Çıkış"); actions.add { finish() }
+        // Renkler sabit kaynak değil, etkin temadan gelir; koyu temada
+        // okunmayan (koyu üstüne koyu) satırların önüne geçilir.
+        val density = resources.displayMetrics.density
+        val corner = 20f * density
+        sheet.background = GradientDrawable().apply {
+            cornerRadii = floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f)
+            setColor(theme.toolbarBg)
+        }
+        sheet.findViewById<View>(R.id.menu_sheet_handle).setBackgroundColor(theme.border)
+        title.setTextColor(theme.textPrimary)
+        sub.setTextColor(theme.textSecondary)
+        // Menü uzun; ekran yüksekliğinin en fazla %66'sını kaplasın.
+        scroller.layoutParams = scroller.layoutParams.apply {
+            height = minOf((resources.displayMetrics.heightPixels * 0.66f).toInt(),
+                (560 * density).toInt())
+        }
 
-        AlertDialog.Builder(this)
-            .setTitle(Urls.forDisplay(tab.displayUrl).ifBlank { getString(R.string.app_name) })
-            .setItems(items.toTypedArray()) { _, which -> actions[which].invoke() }
-            .show()
+        val blocked = blocker.statsJson().optLong("blocked", 0)
+        val rows = listOf(
+            MenuEntry("Yeni sekme", R.drawable.ic_add) { openTab(Urls.NEW_TAB, foreground = true) },
+            MenuEntry("Yeni gizli sekme", R.drawable.ic_incognito) {
+                openTab(Urls.NEW_TAB, foreground = true, incognito = true)
+            },
+            MenuEntry(if (store.isBookmarked(tab.url)) "Yer iminden çıkar" else "Yer imlerine ekle",
+                R.drawable.ic_star) { addBookmarkForCurrent(tab) },
+            MenuEntry("Sayfayı paylaş", R.drawable.ic_share) { shareText(tab.displayUrl) },
+            MenuEntry("Bağlantıyı kopyala", R.drawable.ic_copy) { copyToClipboard(tab.displayUrl) },
+            null,
+            MenuEntry("ANKA Kalkanı", R.drawable.ic_shield,
+                sub = if (blocked > 0) "$blocked istek engellendi" else "Reklam ve izleyici engelleme"
+            ) { openTab(Urls.SHIELD, foreground = true) },
+            MenuEntry("Uzantılar", R.drawable.ic_extension,
+                sub = "${extensions.all().size} kurulu uzantı") {
+                openTab(Urls.EXTENSIONS, foreground = true)
+            },
+            MenuEntry("Geçmiş", R.drawable.ic_history) { openTab(Urls.HISTORY, foreground = true) },
+            MenuEntry("Yer imleri", R.drawable.ic_star_border) {
+                openTab(Urls.BOOKMARKS, foreground = true)
+            },
+            MenuEntry("İndirilenler", R.drawable.ic_download) { openTab(Urls.DOWNLOADS, foreground = true) },
+            null,
+            MenuEntry(getString(R.string.find_in_page), R.drawable.ic_find) { showFindBar() },
+            MenuEntry("Masaüstü sitesi", R.drawable.ic_desktop,
+                value = if (tab.desktopMode) "Açık" else "Kapalı") { toggleDesktopMode(tab) },
+            MenuEntry("Yazı boyutu", R.drawable.ic_text_size, value = "%${tab.textZoom}") {
+                cycleTextZoom(tab)
+            },
+            MenuEntry("Sayfayı yenile", R.drawable.ic_refresh) { tab.webView.reload() },
+            null,
+            MenuEntry("Ayarlar", R.drawable.ic_settings) { openTab(Urls.SETTINGS, foreground = true) },
+            MenuEntry("Hakkında", R.drawable.ic_info) { openTab(Urls.ABOUT, foreground = true) },
+            MenuEntry("Sekmeyi kapat", R.drawable.ic_close) { closeTab(tab.id) }
+        )
+
+        for (entry in rows) {
+            if (entry == null) {
+                list.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (0.5f * resources.displayMetrics.density).toInt())
+                    setBackgroundColor(theme.border)
+                })
+                continue
+            }
+            val row = LayoutInflater.from(this).inflate(R.layout.item_menu_row, list, false)
+            val icon = row.findViewById<ImageView>(R.id.menu_row_icon)
+            icon.setImageResource(entry.icon)
+            icon.setColorFilter(if (entry.icon == R.drawable.ic_shield) theme.accent else theme.textSecondary)
+            row.findViewById<TextView>(R.id.menu_row_title).apply {
+                text = entry.title
+                setTextColor(theme.textPrimary)
+            }
+            val rowSub = row.findViewById<TextView>(R.id.menu_row_sub)
+            if (entry.sub != null) {
+                rowSub.text = entry.sub
+                rowSub.setTextColor(theme.textSecondary)
+                rowSub.visibility = View.VISIBLE
+            }
+            val value = row.findViewById<TextView>(R.id.menu_row_value)
+            if (entry.value != null) {
+                value.text = entry.value
+                value.setTextColor(theme.textSecondary)
+                value.visibility = View.VISIBLE
+            }
+            row.setOnClickListener {
+                dialog.dismiss()
+                entry.action()
+            }
+            list.addView(row)
+        }
+        dialog.show()
     }
+
+    /** Ana menü satırı. */
+    private data class MenuEntry(
+        val title: String,
+        val icon: Int,
+        val sub: String? = null,
+        val value: String? = null,
+        val action: () -> Unit
+    )
 
     private fun addBookmarkForCurrent(tab: BrowserTab) {
         if (store.isBookmarked(tab.displayUrl)) {
@@ -1477,7 +1637,13 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
     // ------------------------------------------------ InternalHost (iç sayfalar)
 
     override fun openUrlInNewTab(url: String) {
-        val target = if (Urls.isInternal(url)) url else Urls.normalize(url)
+        // Düz metin ("kedi videoları") adres sanılmaz; arama motoruna gider.
+        val target = when {
+            Urls.isInternal(url) -> url
+            url.startsWith("http://") || url.startsWith("https://") || url.contains("://") ->
+                Urls.normalize(url)
+            else -> Urls.fromUserInput(url, prefs.searchEngine)
+        }
         openTab(target, foreground = true)
     }
 
@@ -1524,12 +1690,16 @@ class MainActivity : Activity(), BrowserHost.HostImpl, InternalHost {
             ExtensionApiBridge(extensions.runtime, webView, extensionId, true), "AnkaExtBg")
         webView.addJavascriptInterface(AnkaJsBridge(this, this, prefs, store, extensions, blocker),
             "AnkaInternal")
+        // HATA DÜZELTMESİ: eskiden hata kutusu WebView'in kendi içinde
+        // aranıyordu (view = WebView), bu yüzden hiç bulunamıyor ve hata
+        // durumunda çöküyordu. Kutular popup kökünden bir kez alınır.
+        val errorBox = view.findViewById<View>(R.id.ext_popup_error_box)
+        val errorText = view.findViewById<TextView>(R.id.ext_popup_error)
         webView.webViewClient = object : android.webkit.WebViewClient() {
             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
                                          error: android.webkit.WebResourceError) {
-                view.findViewById<View>(R.id.ext_popup_error_box).visibility = View.VISIBLE
-                view.findViewById<TextView>(R.id.ext_popup_error).text =
-                    "Pencere yüklenemedi: ${error.description}"
+                errorBox.visibility = View.VISIBLE
+                errorText.text = "Pencere yüklenemedi: ${error.description}"
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
