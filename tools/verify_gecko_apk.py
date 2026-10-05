@@ -87,11 +87,11 @@ def main() -> int:
         ok("AndroidManifest.xml yerinde")
 
         raw = zf.read("AndroidManifest.xml")
-    # İkili manifest içinde paket adı ve sürüm düz metin olarak geçer.
-    for needle, label in ((b"com.anka.browser", "paket adı"),
-                          (b"2.0.0", "sürüm adı")):
-        if needle not in raw:
-            fail(f"manifestte {label} bulunamadı ({needle!r})")
+    # Android ikili XML dizeleri UTF-8 veya UTF-16 olarak saklanabilir.
+    for text, label in (("com.anka.browser", "paket adı"), ("2.0.0", "sürüm adı")):
+        encodings = ("utf-8", "utf-16le", "utf-16be")
+        if not any(text.encode(encoding) in raw for encoding in encodings):
+            fail(f"manifestte {label} bulunamadı ({text!r})")
     ok("manifest: com.anka.browser 2.0.0")
 
     digest = hashlib.sha256(apk.read_bytes()).hexdigest()
