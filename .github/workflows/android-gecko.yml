@@ -112,11 +112,19 @@ jobs:
       - name: APK'yı doğrula
         id: verify
         run: |
-          set -o pipefail
+          set -euo pipefail
           APK=$(find gecko/app/build/outputs/apk/release -name "*.apk" | head -1)
-          echo "APK: $APK"
-          python3 tools/verify_gecko_apk.py "$APK" 2>&1 | tee "$RUNNER_TEMP/anka-apk-verification.log"
-          ls -l "$APK"
+          LOG="$RUNNER_TEMP/anka-apk-verification.log"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          echo "APK: $APK" | tee "$LOG"
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner bulunamadı: $APKSIGNER" | tee -a "$LOG"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a "$LOG"
+          python3 tools/verify_gecko_apk.py "$APK" 2>&1 | tee -a "$LOG"
+          ls -l "$APK" | tee -a "$LOG"
 
       - name: APK doğrulama hata özeti
         if: failure() && steps.verify.outcome == 'failure'
@@ -149,7 +157,7 @@ jobs:
           - Eklentiler: addons.mozilla.org üzerinden
           - SHA-256: $SHA
 
-          APK CI'da derlendi ve ZIP/manifest/varlık/motor/uBlock/boyut denetimlerinden geçti.
+          APK CI'da derlendi; apksigner ile Android imzası, ayrıca ZIP/manifest/varlık/motor/uBlock/boyutu doğrulandı.
           Bu ortamda fiziksel cihaz veya emülatör bulunmadığından gerçek cihaz duman testi yapılmadı.
           İndirme ve kurulum notları: $URL
           EOF

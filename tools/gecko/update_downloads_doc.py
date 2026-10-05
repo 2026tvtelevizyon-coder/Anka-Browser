@@ -32,6 +32,7 @@ def main() -> int:
         "| Paket / sürüm | `com.anka.browser` · 2.0.0 (versionCode 3) |\n"
         "| Motor | GeckoView (Mozilla Firefox) · arm64-v8a |\n"
         "| Uzantı kaynağı | addons.mozilla.org (AMO, imzalı .xpi) |\n"
+        "| APK imzası | CI'da `apksigner verify` ile doğrulandı |\n"
         f"| SHA-256 | `{sha}` |\n"
         f"| İndir | [GitHub Release'ten APK'yı al]({download_url}) |\n\n"
         f"Doğrulama: `python3 tools/verify_gecko_apk.py {apk.name}`\n\n"
