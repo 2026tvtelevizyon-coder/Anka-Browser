@@ -108,11 +108,17 @@ jobs:
         run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-gradle.log"
 
       - name: APK'yı doğrula
+        id: verify
         run: |
+          set -o pipefail
           APK=$(find gecko/app/build/outputs/apk/release -name "*.apk" | head -1)
           echo "APK: $APK"
-          python3 tools/verify_gecko_apk.py "$APK"
+          python3 tools/verify_gecko_apk.py "$APK" 2>&1 | tee "$RUNNER_TEMP/anka-apk-verification.log"
           ls -l "$APK"
+
+      - name: APK doğrulama hata özeti
+        if: failure() && steps.verify.outcome == 'failure'
+        run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-apk-verification.log" "APK doğrulama hatası"
 
       - name: Derlemeyi depoya yaz (derlemeler/)
         if: github.event_name == 'push'

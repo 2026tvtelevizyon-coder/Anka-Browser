@@ -10,10 +10,11 @@ from pathlib import Path
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: report_gradle_failure.py <gradle-log>", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print("usage: report_gradle_failure.py <log> [title]", file=sys.stderr)
         return 2
 
+    title = sys.argv[2] if len(sys.argv) == 3 else "Gradle build failure details"
     log_path = Path(sys.argv[1])
     if not log_path.is_file():
         excerpt = f"Gradle failed, but its log was not found at {log_path}."
@@ -38,7 +39,7 @@ def main() -> int:
         if not excerpt:
             excerpt = "Gradle exited unsuccessfully without writing diagnostic output."
 
-    summary = f"## Gradle build failure details\n\n```text\n{excerpt}\n```\n"
+    summary = f"## {title}\n\n```text\n{excerpt}\n```\n"
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with Path(summary_path).open("a", encoding="utf-8") as output:
@@ -46,7 +47,7 @@ def main() -> int:
 
     annotation = excerpt[:12000]
     annotation = annotation.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    print(f"::error title=Gradle build failure details::{annotation}")
+    print(f"::error title={title}::{annotation}")
     return 0
 
 
