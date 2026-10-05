@@ -66,8 +66,10 @@ public final class GeckoEngine {
     public String engineVersion() {
         try {
             if (runtime != null) {
-                String version = runtime.getVersion();
-                if (version != null && !version.isEmpty()) return "GeckoView " + version;
+                Object value = GeckoCompat.call(runtime, "getVersion");
+                if (value instanceof String && !((String) value).isEmpty()) {
+                    return "GeckoView " + value;
+                }
             }
         } catch (Throwable ignored) { }
         return "GeckoView";

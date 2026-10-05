@@ -44,7 +44,7 @@ def main() -> int:
         with Path(summary_path).open("a", encoding="utf-8") as output:
             output.write(summary)
 
-    annotation = excerpt[:3500]
+    annotation = excerpt[:12000]
     annotation = annotation.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     print(f"::error title=Gradle build failure details::{annotation}")
     return 0

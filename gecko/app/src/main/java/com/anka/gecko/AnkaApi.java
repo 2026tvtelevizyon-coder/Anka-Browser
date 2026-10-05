@@ -305,88 +305,88 @@ public final class AnkaApi implements PageServer.Api {
                     json.put(single.getKey(), coerce(single.getValue()));
                     prefs.updateFromJson(json);
                     host.onSettingsChanged(single.getKey());
-                    return ok();
+                    return ok().toString();
                 }
                 case "setSettings": {
                     JSONObject json = new JSONObject(args.get("json") == null ? "{}" : args.get("json"));
                     prefs.updateFromJson(json);
                     host.onSettingsChanged("");
-                    return ok();
+                    return ok().toString();
                 }
 
                 // ---- yer imleri
                 case "addBookmark": {
                     store.addBookmark(args.get("title"), args.get("url"));
-                    return ok().put("items", store.bookmarks());
+                    return ok().put("items", store.bookmarks()).toString();
                 }
                 case "editBookmark": {
                     store.removeBookmark(args.get("url"));
                     store.addBookmark(args.get("title"), args.get("url"));
-                    return ok().put("items", store.bookmarks());
+                    return ok().put("items", store.bookmarks()).toString();
                 }
                 case "removeBookmark": {
                     store.removeBookmark(args.get("url"));
-                    return ok().put("items", store.bookmarks());
+                    return ok().put("items", store.bookmarks()).toString();
                 }
                 case "isBookmarked":
-                    return new JSONObject().put("bookmarked", store.isBookmarked(args.get("url")));
+                    return new JSONObject().put("bookmarked", store.isBookmarked(args.get("url"))).toString();
 
                 // ---- geçmiş
                 case "clearHistory":
                     store.clearHistory();
-                    return ok();
+                    return ok().toString();
                 case "deleteHistory": {
                     store.deleteHistoryEntry(args.get("url"), args.get("time"));
-                    return ok().put("items", store.history());
+                    return ok().put("items", store.history()).toString();
                 }
 
                 // ---- indirmeler
                 case "removeDownload": {
                     store.removeDownload(parseLong(args.get("id")));
-                    return ok().put("items", store.downloads());
+                    return ok().put("items", store.downloads()).toString();
                 }
                 case "clearDownloads":
                     store.clearDownloads();
-                    return ok().put("items", store.downloads());
+                    return ok().put("items", store.downloads()).toString();
                 case "openDownload":
                     host.openDownloadedFile(args.get("path"), args.get("mime"));
-                    return ok();
+                    return ok().toString();
 
                 // ---- uzantılar
                 case "setExtensionEnabled":
                     extensions.setEnabled(args.get("id"), !"false".equals(args.get("enabled")));
-                    return ok().put("items", extensions.json());
+                    return ok().put("items", extensions.json()).toString();
                 case "removeExtension":
                     extensions.remove(args.get("id"));
-                    return ok().put("items", extensions.json());
+                    return ok().put("items", extensions.json()).toString();
                 case "installExtension":
                     host.installExtensionFromInput(args.get("input"));
-                    return ok();
+                    return ok().toString();
                 case "pickExtensionFile":
                     host.pickExtensionFile();
-                    return ok();
+                    return ok().toString();
                 case "openExtensionPopup":
                     host.openExtensionPopup(args.get("id"));
-                    return ok();
+                    return ok().toString();
                 case "openExtensionOptions":
                     host.openExtensionOptions(args.get("id"));
-                    return ok();
+                    return ok().toString();
 
                 // ---- kalkan
                 case "setListEnabled":
                     prefs.put("adblockEnabled", !"false".equals(args.get("enabled")));
-                    return ok();
+                    return ok().toString();
                 case "setUserFilters":
                     userFilters = args.get("filters") == null ? "" : args.get("filters");
                     prefs.setUserFilters(userFilters);
-                    return ok();
+                    return ok().toString();
                 case "addAllowlistEntry": {
                     String host = args.get("host");
                     if (host != null && !host.trim().isEmpty()) {
                         allowlist.add(host.trim().toLowerCase(Locale.ROOT));
                         saveAllowlist();
                     }
-                    return ok().put("allowlist", new JSONArray(allowlist));
+                    return ok().put("allowlist", new JSONArray(allowlist)).toString();
                 }
                 case "removeAllowlistEntry": {
                     String host = args.get("host");
@@ -394,17 +394,17 @@ public final class AnkaApi implements PageServer.Api {
                         allowlist.remove(host.trim().toLowerCase(Locale.ROOT));
                         saveAllowlist();
                     }
-                    return ok().put("allowlist", new JSONArray(allowlist));
+                    return ok().put("allowlist", new JSONArray(allowlist)).toString();
                 }
                 case "resetShieldCounters":
                     blockedCount = 0;
                     prefs.setShieldBlocked(0);
-                    return ok();
+                    return ok().toString();
 
                 // ---- gezinme
                 case "openUrl":
                     host.navigate(args.get("url"), false);
-                    return ok();
+                    return ok().toString();
                 case "allowAndOpen": {
                     // Kalkanın engellediği siteye kullanıcı devam etmek istedi:
                     // alan adı muaf listesine eklenir ve sayfa yeniden yüklenir.
@@ -415,23 +415,23 @@ public final class AnkaApi implements PageServer.Api {
                         saveAllowlist();
                     }
                     host.navigate(target, false);
-                    return ok();
+                    return ok().toString();
                 }
                 case "openInNewTab":
                     host.navigate(args.get("url"), true);
-                    return ok();
+                    return ok().toString();
                 case "closeCurrentTab":
                     host.closeCurrentTab();
-                    return ok();
+                    return ok().toString();
                 case "shareCurrentUrl":
                     host.shareCurrentUrl();
-                    return ok();
+                    return ok().toString();
                 case "refreshChrome":
                     host.applyTheme();
-                    return ok();
+                    return ok().toString();
                 case "toast":
                     host.showToast(args.get("message"));
-                    return ok();
+                    return ok().toString();
 
                 // ---- uzantı mağazası (AMO)
                 case "amoFeatured":
@@ -443,13 +443,13 @@ public final class AnkaApi implements PageServer.Api {
                             .put("items", AmClient.search(args.get("query"), 24)).toString();
                 case "amoInstall":
                     host.installFromAmo(args.get("slug"));
-                    return ok();
+                    return ok().toString();
 
                 // ---- bilgi
                 case "trackerCheck":
                     return new JSONObject()
                             .put("host", Urls.host(args.get("url")))
-                            .put("blocked", shouldBlockNavigation(args.get("url")));
+                            .put("blocked", shouldBlockNavigation(args.get("url"))).toString();
 
                 default:
                     return "{\"ok\":false,\"error\":\"bilinmeyen işlem: " + name + "\"}";

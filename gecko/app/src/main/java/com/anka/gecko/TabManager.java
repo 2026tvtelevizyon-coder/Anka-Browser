@@ -8,6 +8,8 @@ package com.anka.gecko;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,6 +21,7 @@ import org.json.JSONObject;
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission;
 import org.mozilla.geckoview.GeckoSession.PromptDelegate;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebResponse;
@@ -29,6 +32,9 @@ import java.util.List;
 public final class TabManager {
 
     private static final String TAG = "AnkaTabs";
+    private static final int REQ_ANDROID_PERMISSION = 1003;
+
+    private GeckoSession.PermissionDelegate.Callback pendingAndroidPermissionCallback;
 
     public interface Listener {
         void onTabsChanged();
@@ -318,33 +324,88 @@ public final class TabManager {
         });
 
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
-            /** Kamera/mikrofon/konum istekleri kullanıcıya sorulur. */
-            public GeckoResult<Permission> onContentPermissionRequest(
-                    GeckoSession s, ContentPermission permission) {
-                final GeckoResult<Permission> result = new GeckoResult<>();
-                String kind = GeckoCompat.string(permission, "permission");
-                String label;
-                switch (kind == null ? "" : kind) {
-                    case "android.permission.CAMERA": label = "Kameraya erişim"; break;
-                    case "android.permission.RECORD_AUDIO": label = "Mikrofona erişim"; break;
-                    case "android.permission.ACCESS_FINE_LOCATION":
-                    case "android.permission.ACCESS_COARSE_LOCATION": label = "Konuma erişim"; break;
-                    default: label = "Site izin istiyor";
+            @Override
+            public void onAndroidPermissionsRequest(GeckoSession s, String[] permissions,
+                    GeckoSession.PermissionDelegate.Callback callback) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                    callback.grant();
+                    return;
                 }
-                String host = Urls.host(GeckoCompat.string(permission, "uri"));
+                List<String> missing = new ArrayList<>();
+                if (permissions != null) {
+                    for (String permission : permissions) {
+                        if (permission != null
+                                && activity.checkSelfPermission(permission)
+                                != PackageManager.PERMISSION_GRANTED) {
+                            missing.add(permission);
+                        }
+                    }
+                }
+                if (missing.isEmpty()) {
+                    callback.grant();
+                } else if (pendingAndroidPermissionCallback != null) {
+                    callback.reject();
+                } else {
+                    pendingAndroidPermissionCallback = callback;
+                    activity.requestPermissions(missing.toArray(new String[0]),
+                            REQ_ANDROID_PERMISSION);
+                }
+            }
+
+            /** Konum ve diğer site izinleri için kullanıcı onayı. */
+            @Override
+            public GeckoResult<Integer> onContentPermissionRequest(
+                    GeckoSession s, ContentPermission permission) {
+                final GeckoResult<Integer> result = new GeckoResult<>();
+                String label;
+                switch (permission.permission) {
+                    case GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION:
+                        label = "Konum erişimi";
+                        break;
+                    case GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION:
+                        label = "Bildirim izni";
+                        break;
+                    case GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE:
+                        label = "Kalıcı depolama";
+                        break;
+                    case GeckoSession.PermissionDelegate.PERMISSION_XR:
+                        label = "Sanal gerçeklik izni";
+                        break;
+                    default:
+                        label = "Site izin istiyor";
+                }
+                String host = Urls.host(permission.uri);
                 AlertDialog.Builder builder = new AlertDialog.Builder(activity);
                 builder.setTitle(label);
                 builder.setMessage((host.isEmpty() ? "Bu site" : host)
                         + " bu izni istiyor. İzin verilsin mi?");
                 builder.setPositiveButton("İzin ver",
-                        (d, w) -> result.complete(Permission.ALLOW));
+                        (d, w) -> result.complete(ContentPermission.VALUE_ALLOW));
                 builder.setNegativeButton("Engelle",
-                        (d, w) -> result.complete(Permission.DENY));
+                        (d, w) -> result.complete(ContentPermission.VALUE_DENY));
                 builder.setCancelable(false);
                 builder.show();
                 return result;
             }
         });
+    }
+
+    public void onAndroidPermissionsResult(int requestCode, int[] grantResults) {
+        if (requestCode != REQ_ANDROID_PERMISSION) return;
+        GeckoSession.PermissionDelegate.Callback callback = pendingAndroidPermissionCallback;
+        pendingAndroidPermissionCallback = null;
+        if (callback == null) return;
+        boolean granted = grantResults != null && grantResults.length > 0;
+        if (granted) {
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    granted = false;
+                    break;
+                }
+            }
+        }
+        if (granted) callback.grant();
+        else callback.reject();
     }
 
     private AlertDialog.Builder dialogBuilder() {

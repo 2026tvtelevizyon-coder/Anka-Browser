@@ -422,7 +422,7 @@ public final class MainActivity extends Activity
     }
 
     // ---------------------------------------------------------------- tema
-    void applyTheme() {
+    public void applyTheme() {
         theme = ThemeManager.resolve(this, prefs);
         rootView.setBackgroundColor(theme.pageBg);
         contentContainer.setBackgroundColor(theme.pageBg);
@@ -465,7 +465,7 @@ public final class MainActivity extends Activity
         decor.setSystemUiVisibility(flags);
     }
 
-    void onSettingsChanged(String key) {
+    public void onSettingsChanged(String key) {
         handler.post(() -> {
             if ("theme".equals(key) || key == null || key.isEmpty()) {
                 applyTheme();
@@ -799,6 +799,12 @@ public final class MainActivity extends Activity
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (tabs != null) tabs.onAndroidPermissionsResult(requestCode, grantResults);
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_FILE_CHOOSER) {
@@ -820,7 +826,7 @@ public final class MainActivity extends Activity
     }
 
     private void completeFilePrompt(Uri uri) {
-        GeckoSession.FilePrompt prompt = pendingFilePrompt;
+        GeckoSession.PromptDelegate.FilePrompt prompt = pendingFilePrompt;
         GeckoResult<GeckoSession.PromptDelegate.PromptResponse> result = pendingFileResult;
         pendingFilePrompt = null;
         pendingFileResult = null;
@@ -839,7 +845,7 @@ public final class MainActivity extends Activity
     // --------------------------------------------------------------- indirme
     @Override
     public void openDownload(com.anka.gecko.Tab tab, WebResponse response) {
-        final String url = response.getUri();
+        final String url = response.uri;
         final String disposition = headerOf(response, "content-disposition");
         final String mime = headerOf(response, "content-type");
         handler.post(() -> startDownload(url, disposition, mime));
@@ -847,7 +853,7 @@ public final class MainActivity extends Activity
 
     private static String headerOf(WebResponse response, String name) {
         try {
-            java.util.Map<String, String> headers = response.getHeaders();
+            java.util.Map<String, String> headers = response.headers;
             if (headers == null) return "";
             for (java.util.Map.Entry<String, String> entry : headers.entrySet()) {
                 if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
@@ -936,7 +942,6 @@ public final class MainActivity extends Activity
         return api != null && api.shouldBlockNavigation(url);
     }
 
-    @Override
     public void recordVisit(String url, String title) {
         if (prefs.getSaveHistory() && !Urls.isInternal(url)) {
             store.addVisit(url, title);
