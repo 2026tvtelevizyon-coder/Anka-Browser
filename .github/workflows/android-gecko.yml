@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Bağımlılıklar
@@ -37,16 +37,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4.0.4
 
       - name: Android SDK · NDK · CMake
         run: |
@@ -54,7 +54,7 @@ jobs:
           sdkmanager --install "platform-tools" "platforms;android-34" \
             "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1" | tail -3
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
 
@@ -135,7 +135,7 @@ jobs:
           git commit -m "derleme: ANKA Gecko 2.0.0 APK (arm64) · ${SIZE} bayt · ${SHA:0:16} [skip ci]" || echo "değişiklik yok"
           git push origin HEAD:${{ github.ref_name }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ANKA-Gecko-2.0.0-arm64
           path: gecko/app/build/outputs/apk/release/*.apk
