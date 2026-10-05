@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANKA Browser — sekme değiştirici katmanı (ana yerleşime dahil edilir) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_switcher_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/anka_background_light"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/toolbar_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp"
+        android:background="@color/anka_toolbar_light"
+        android:elevation="3dp">
+
+        <TextView
+            android:id="@+id/tab_switcher_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/tabs_count"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:textColor="@color/anka_text_light" />
+
+        <ImageButton
+            android:id="@+id/btn_new_tab"
+            style="@style/AnkaToolbarButton"
+            android:src="@drawable/ic_add"
+            android:tint="@color/anka_text_light"
+            android:contentDescription="@string/new_tab" />
+
+        <ImageButton
+            android:id="@+id/btn_new_incognito"
+            style="@style/AnkaToolbarButton"
+            android:src="@drawable/ic_incognito"
+            android:tint="@color/anka_text_light"
+            android:contentDescription="@string/new_incognito_tab" />
+
+        <ImageButton
+            android:id="@+id/btn_close_switcher"
+            style="@style/AnkaToolbarButton"
+            android:src="@drawable/ic_close"
+            android:tint="@color/anka_text_light"
+            android:contentDescription="@string/close" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tab_switcher_count"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:textSize="12sp"
+        android:textColor="@color/anka_text_secondary_light" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingStart="10dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="10dp"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/tab_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

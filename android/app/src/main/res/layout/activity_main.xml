@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ANKA Browser — ana yerleşim.
+
+  Araç çubuğu yuvaları (üst/alt), sayfa içeriği, sekme değiştirici ve
+  "sayfada ara" katmanı. Sekme WebView'leri çalışma zamanında
+  @id/web_container içine eklenir; eklenti arka plan sayfaları ise
+  @id/background_container içinde (görünmez) barındırılır.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/anka_background_light">
+
+    <LinearLayout
+        android:id="@+id/chrome_column"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Üst araç çubuğu yuvası (toolbar.xml buraya eklenir) -->
+        <LinearLayout
+            android:id="@+id/toolbar_slot_top"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <ProgressBar
+            android:id="@+id/page_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="@color/anka_phoenix_end"
+            android:visibility="gone" />
+
+        <!-- Sayfa içeriği -->
+        <FrameLayout
+            android:id="@+id/web_container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/anka_background_light" />
+
+        <!-- Eklenti arka plan WebView'leri (görünmez, 1x1 dp) -->
+        <FrameLayout
+            android:id="@+id/background_container"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:alpha="0" />
+
+        <!-- Alt araç çubuğu yuvası (ayarlardan seçilebilir) -->
+        <LinearLayout
+            android:id="@+id/toolbar_slot_bottom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <include layout="@layout/find_bar" />
+
+    <FrameLayout
+        android:id="@+id/fullscreen_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:visibility="gone" />
+
+    <include layout="@layout/tab_switcher" />
+
+    <View
+        android:id="@+id/incognito_indicator"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="bottom"
+        android:background="@color/anka_ink"
+        android:visibility="gone" />
+</FrameLayout>

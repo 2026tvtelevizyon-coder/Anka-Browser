@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ANKA Browser — ağ güvenliği yapılandırması.
+
+  Tarayıcı olduğu için kullanıcı http:// sitelerini açabilmelidir; bu yüzden
+  cleartext izni verilir. Uygulama kendi iç sayfalarını 127.0.0.1 üzerindeki
+  sanal kaynak sunucusundan yükler (gerçek bir soket açılmaz, istekler
+  shouldInterceptRequest içinde karşılanır).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

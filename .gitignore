@@ -1,8 +1,38 @@
+# ── ANKA Browser — sürüm kontrolü dışında tutulanlar ─────────────────────────
+
+# Node
 node_modules/
+/web/node_modules/
+/web/package-lock.json
+
+# Derleme çıktıları
 build/
 dist/
 coverage/
-.DS_Store
+/release/
+/android/build/
+/android/.gradle/
+.gradle/
+
+# Araç zinciri önbelleği (tools/fetch_tools.py indirir: JDK, kotlinc, aapt2, R8…)
+/tools/.cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# Günlükler ve ortam dosyaları
 *.log
 .env*
 !.env.example
+
+# Editör / işletim sistemi
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# NOT: derlemeler/ klasörü bilinçli olarak saklanır — indirilebilir APK buradadır.
+
+# jsdom test koşucusunun bağlantısı (ln -sfn ../../web/node_modules tools/js_test/node_modules)
+/tools/js_test/node_modules

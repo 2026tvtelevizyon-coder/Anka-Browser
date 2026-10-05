@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adres çubuğu: hap biçimli, ince çerçeveli -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/anka_omnibox" />
+    <corners android:radius="21dp" />
+    <stroke android:width="1dp" android:color="#1A000000" />
+</shape>

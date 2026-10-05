@@ -1,0 +1,191 @@
+# ANKA Browser 2.0 — GeckoView (Firefox motoru) tabanlı Android tarayıcı
+#
+# Bu ortamda Maven depolarına erişim kapalı olduğundan APK, GitHub Actions'ta
+# derlenir: GeckoView paketleri Maven'dan, uBlock Origin AMO'dan (imzalı .xpi)
+# indirilir. Doğrulanmış APK GitHub Release varlığı olarak yayımlanır;
+# derlemeler/ klasöründeki not dosyası kalıcı indirme bağlantısını içerir.
+name: ANKA GeckoView APK
+
+on:
+  push:
+    branches: ["arena/01a107d1-anka-browser", "main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: anka-gecko-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # İç sayfaların tarayıcı testleri (jsdom) — APK derlemesini engellemez.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Bağımlılıklar
+        run: cd web && npm install --no-save jsdom
+      - name: İç sayfa testleri
+        run: node tools/js_test/run.mjs
+
+  apk:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4.0.4
+
+      - name: Android SDK · NDK · CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-37.1" \
+            "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1" | tail -3
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Sabit GeckoView sürümünü seç
+        id: gecko
+        run: |
+          set -e
+          VERSION=$(grep -m1 '^geckoviewVersion=' gecko/gradle.properties | cut -d= -f2)
+          test -n "$VERSION"
+          echo "GeckoView sürümü: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: uBlock Origin paketi (imzalı XPI)
+        run: |
+          set -e
+          mkdir -p gecko/app/src/main/assets/extensions
+          TARGET=gecko/app/src/main/assets/extensions/ublock_origin.xpi
+          ok=0
+          for URL in \
+            "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" \
+            "https://addons.mozilla.org/tr/firefox/downloads/latest/ublock-origin/latest.xpi"; do
+            if curl -fsSL --max-time 120 "$URL" -o "$TARGET" && [ -s "$TARGET" ]; then ok=1; break; fi
+          done
+          if [ "$ok" = "0" ]; then
+            ASSET=$(curl -fsSL --max-time 60 https://api.github.com/repos/gorhill/uBlock/releases/latest \
+              | grep -o '"browser_download_url": *"[^"]*firefox\.signed\.xpi"' | head -1 | sed 's/.*"\(https[^"]*\)"/\1/')
+            if [ -n "$ASSET" ]; then
+              curl -fsSL --max-time 180 "$ASSET" -o "$TARGET"
+            fi
+          fi
+          test -s "$TARGET" || { echo "uBlock Origin paketi indirilemedi"; exit 1; }
+          python3 -c "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n=z.namelist();print('uBlock Origin paketi hazir:',len(n),'dosya');sys.exit(0 if 'manifest.json' in n else 1)" "$TARGET"
+
+      - name: Kalkan (izleyici) listesi üret
+        run: python3 tools/gecko/make_tracker_list.py
+
+      - name: Derle
+        id: gradle
+        env:
+          GECKO_VERSION: ${{ steps.gecko.outputs.version }}
+        run: |
+          set -o pipefail
+          cd gecko
+          gradle assembleRelease \
+            -PgeckoviewVersion="$GECKO_VERSION" \
+            -PankaAbis=arm64-v8a \
+            --no-daemon --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/anka-gradle.log"
+
+      - name: Gradle hata özeti
+        if: failure() && steps.gradle.outcome == 'failure'
+        run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-gradle.log"
+
+      - name: APK'yı doğrula
+        id: verify
+        run: |
+          set -euo pipefail
+          APK=$(find gecko/app/build/outputs/apk/release -name "*.apk" | head -1)
+          LOG="$RUNNER_TEMP/anka-apk-verification.log"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          echo "APK: $APK" | tee "$LOG"
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner bulunamadı: $APKSIGNER" | tee -a "$LOG"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a "$LOG"
+          python3 tools/verify_gecko_apk.py "$APK" 2>&1 | tee -a "$LOG"
+          ls -l "$APK" | tee -a "$LOG"
+
+      - name: APK doğrulama hata özeti
+        if: failure() && steps.verify.outcome == 'failure'
+        run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-apk-verification.log" "APK doğrulama hatası"
+
+      - name: Derlemeyi GitHub Release'e yayımla
+        id: publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          exec > >(tee "$RUNNER_TEMP/anka-release.log") 2>&1
+          APK=$(find gecko/app/build/outputs/apk/release -name "*.apk" | head -1)
+          test -n "$APK"
+          TAG=v2.0.0
+          NAME=ANKA-Gecko-2.0.0-arm64.apk
+          TARGET="$RUNNER_TEMP/$NAME"
+          cp "$APK" "$TARGET"
+          SHA=$(sha256sum "$TARGET" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$TARGET")
+          URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}"
+          python3 tools/gecko/update_downloads_doc.py "$TARGET" "$SHA" "$SIZE" "$URL"
+          printf '%s  %s\n' "$SHA" "$NAME" > derlemeler/SHA256SUMS-gecko.txt
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ANKA Browser 2.0.0, Firefox GeckoView 157 tabanlı Android tarayıcı.
+
+          - APK: $((SIZE / 1048576)) MiB · arm64-v8a
+          - uBlock Origin: paket içinde, imzalı XPI
+          - Eklentiler: addons.mozilla.org üzerinden
+          - SHA-256: $SHA
+
+          APK CI'da derlendi; apksigner ile Android imzası, ayrıca ZIP/manifest/varlık/motor/uBlock/boyutu doğrulandı.
+          Bu ortamda fiziksel cihaz veya emülatör bulunmadığından gerçek cihaz duman testi yapılmadı.
+          İndirme ve kurulum notları: $URL
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "ANKA Browser 2.0.0 — GeckoView" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "ANKA Browser 2.0.0 — GeckoView" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease \
+              --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" "$TARGET" --repo "$GITHUB_REPOSITORY" --clobber
+          git config user.name "ANKA CI"
+          git config user.email "anka-ci@users.noreply.github.com"
+          git add derlemeler/GECKO-INDIRME.md derlemeler/SHA256SUMS-gecko.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: publish ANKA Gecko 2.0.0 download details [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Release yayımlama hata özeti
+        if: failure() && steps.publish.outcome == 'failure'
+        run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-release.log" "GitHub Release yayımlama hatası"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ANKA-Gecko-2.0.0-arm64
+          path: gecko/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
