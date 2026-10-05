@@ -65,11 +65,12 @@ derlenir (`.github/workflows/android-gecko.yml`):
 
 ```bash
 # CI'ın yaptığı işin özeti (yerelde çalıştırmak isterseniz)
-sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+# AGP 9.4.0 / Gradle 9.6.0 / compileSdk 37 / GeckoView 157
+sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 python3 tools/gecko/make_tracker_list.py
 curl -fsSL https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi \
   -o gecko/app/src/main/assets/extensions/ublock_origin.xpi
-cd gecko && gradle assembleRelease -PgeckoviewVersion=<sürüm>
+cd gecko && gradle assembleRelease
 python3 ../tools/verify_gecko_apk.py app/build/outputs/apk/release/*.apk
 ```
 

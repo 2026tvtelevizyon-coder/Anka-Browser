@@ -51,29 +51,19 @@ jobs:
       - name: Android SDK · NDK · CMake
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platform-tools" "platforms;android-34" \
-            "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1" | tail -3
+          sdkmanager --install "platform-tools" "platforms;android-37.0" \
+            "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1" | tail -3
 
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: "8.9"
+          gradle-version: "9.6.0"
 
-      - name: GeckoView sürümünü çöz (Maven)
+      - name: Sabit GeckoView sürümünü seç
         id: gecko
         run: |
           set -e
-          METADATA=https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/maven-metadata.xml
-          VERSION=""
-          if curl -fsS --max-time 30 "$METADATA" -o /tmp/gecko.xml; then
-            VERSION=$(grep -o '<latest>[^<]*' /tmp/gecko.xml | head -1 | sed 's/<latest>//')
-            if [ -z "$VERSION" ]; then
-              VERSION=$(grep -o '<version>[^<]*' /tmp/gecko.xml | tail -1 | sed 's/<version>//')
-            fi
-          fi
-          if [ -z "$VERSION" ]; then
-            VERSION=$(grep -o 'geckoviewVersion=[^ ]*' gecko/gradle.properties | cut -d= -f2)
-            echo "Maven erişilemedi, varsayılan sürüm kullanılıyor: $VERSION"
-          fi
+          VERSION=$(grep -m1 '^geckoviewVersion=' gecko/gradle.properties | cut -d= -f2)
+          test -n "$VERSION"
           echo "GeckoView sürümü: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 

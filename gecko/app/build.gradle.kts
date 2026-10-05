@@ -28,7 +28,7 @@ val abis: List<String> = ((project.findProperty("ankaAbis") as String?)
 
 android {
     namespace = "com.anka.gecko"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.anka.browser"
