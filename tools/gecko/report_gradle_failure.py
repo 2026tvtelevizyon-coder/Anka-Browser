@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Expose the useful part of a Gradle failure in GitHub check annotations."""
+"""Expose the useful part of a CI step log in GitHub check annotations."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def main() -> int:
     title = sys.argv[2] if len(sys.argv) == 3 else "Gradle build failure details"
     log_path = Path(sys.argv[1])
     if not log_path.is_file():
-        excerpt = f"Gradle failed, but its log was not found at {log_path}."
+        excerpt = f"The step failed, but its log was not found at {log_path}."
     else:
         lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
         marker = re.compile(
@@ -37,7 +37,7 @@ def main() -> int:
         if len(excerpt) > 12000:
             excerpt = excerpt[-12000:]
         if not excerpt:
-            excerpt = "Gradle exited unsuccessfully without writing diagnostic output."
+            excerpt = "The step exited unsuccessfully without writing diagnostic output."
 
     summary = f"## {title}\n\n```text\n{excerpt}\n```\n"
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")

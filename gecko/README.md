@@ -12,7 +12,7 @@ kullanır — Firefox for Android'in motoru.
 | Uzantılar | Taklit katmanı (shim) | **Gerçek WebExtension API'leri** |
 | uBlock Origin | Sınırlı çalışma | **Tam çalışır (MV2, arka plan + kozmetik filtreler)** |
 | Eklenti kaynağı | Chrome Web Store hattı | **addons.mozilla.org (AMO, imzalı .xpi)** |
-| Boyut | ~8 MB | ~90–120 MB (arm64) |
+| Boyut | ~8 MB | **~191 MB (arm64, CI derlemesi)** |
 
 ## Mimari
 
@@ -74,8 +74,12 @@ cd gecko && gradle assembleRelease
 python3 ../tools/verify_gecko_apk.py app/build/outputs/apk/release/*.apk
 ```
 
-CI, APK'yı `derlemeler/ANKA-Gecko-2.0.0-arm64.apk` olarak depoya geri yazar;
-böylece telefondan doğrudan indirilebilir.
+CI, doğrulanmış APK'yı `v2.0.0` GitHub Release'ine **Release varlığı** olarak
+yükler. APK yaklaşık 191 MB olduğundan GitHub'ın normal kaynak deposundaki 100 MB
+tek dosya sınırına sığmaz; `derlemeler/GECKO-INDIRME.md` ve
+`derlemeler/SHA256SUMS-gecko.txt` kalıcı indirme bağlantısını ve SHA-256'yı taşır.
+
+[ANKA-Gecko-2.0.0-arm64.apk dosyasını indir](https://github.com/2026tvtelevizyon-coder/Anka-Browser/releases/download/v2.0.0/ANKA-Gecko-2.0.0-arm64.apk).
 
 ## Dürüst notlar
 

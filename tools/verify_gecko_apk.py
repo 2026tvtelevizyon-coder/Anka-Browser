@@ -38,7 +38,10 @@ def ok(message: str) -> None:
 
 
 def main() -> int:
-    apk = Path(sys.argv[1] if len(sys.argv) > 1 else "derlemeler/ANKA-Gecko-2.0.0-arm64.apk")
+    if len(sys.argv) != 2:
+        print("usage: verify_gecko_apk.py <apk>", file=sys.stderr)
+        return 2
+    apk = Path(sys.argv[1])
     if not apk.exists():
         fail(f"APK bulunamadı: {apk}")
 

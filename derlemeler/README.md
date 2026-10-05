@@ -1,8 +1,10 @@
 # ANKA Browser — Derlemeler (indirilebilir APK)
 
-Bu klasör, **kurulmaya hazır imzalı APK** dosyalarını barındırır.
+Bu klasörde eski 1.0.1 APK'sı, güncel GeckoView APK'sı için doğrulama bilgileri
+ve GitHub Release indirme bağlantısı bulunur. GeckoView APK'sı 100 MB kaynak depo
+sınırını aştığından Release varlığı olarak yayımlanır.
 
-## Son derleme — 1.0.1
+## Eski WebView/Chromium derlemesi — 1.0.1
 
 | | |
 |---|---|
@@ -57,7 +59,7 @@ Doğrulama: `python3 tools/verify_apk.py derlemeler/ANKA-Browser-1.0.1.apk`
 - Ayarlar sayfası bazı anahtarları iki kez yazıyordu; kalkan/tema değişimleri
   artık tek yazımla anında uygulanır.
 
-## Telefona kurulum
+## 1.0.1 APK'yı telefona kurma
 
 1. APK dosyasını indirin (aşağıdaki bağlantıya dokunun).
 2. Android "Bilinmeyen kaynaklardan yüklemeye izin ver" onayını verin
@@ -66,7 +68,7 @@ Doğrulama: `python3 tools/verify_apk.py derlemeler/ANKA-Browser-1.0.1.apk`
 4. İlk açılışta ANKA Shield filtreleri ve uBlock Origin arka planda hazırlanır
    (birkaç saniye sürebilir).
 
-## Bu derlemenin içeriği
+## 1.0.1'in içeriği (eski WebView sürümü)
 
 - Chromium tabanlı Android WebView motoru (gerçek ağ trafiği — simülasyon yok)
 - **uBlock Origin 1.75.1.3** paketle birlikte gelir ve açılışta kurulur
@@ -93,16 +95,20 @@ tarafından resmî kaynaklardan (GitHub) indirilir.
 
 ---
 
-## ANKA 2.0 — GeckoView (Firefox motoru) sürümü
+## Güncel ANKA 2.0 — GeckoView (Firefox motoru)
 
-Klasörde ayrıca **yeni nesil** derleme bulunur: `ANKA-Gecko-2.0.0-arm64.apk`.
+**[ANKA-Gecko-2.0.0-arm64.apk — APK'yı indir](https://github.com/2026tvtelevizyon-coder/Anka-Browser/releases/download/v2.0.0/ANKA-Gecko-2.0.0-arm64.apk)**
 
-* Motor: **GeckoView (Mozilla Firefox motoru)** — APK'nın içinde gelir, cihazın
+* Boyut: CI'da oluşturulan arm64 APK yaklaşık **191 MB** (üst sınır 350 MB).
+* Motor: **GeckoView (Mozilla Firefox)** — APK'nın içinde gelir, cihazın
   WebView'ine bağımlı değildir.
 * Uzantılar: **gerçek WebExtension altyapısı**, kurulum **addons.mozilla.org (AMO)**
   üzerinden imzalı `.xpi` paketleriyle yapılır.
-* **uBlock Origin paketle gelir** (açılışta kurulur) ve tam gücüyle çalışır.
-* Ayrıntılar: `gecko/README.md` · indirme notları: `derlemeler/GECKO-INDIRME.md`
+* **uBlock Origin paketle gelir** (açılışta kurulur).
+* SHA-256 ve adım adım kurulum: [`GECKO-INDIRME.md`](GECKO-INDIRME.md).
+* Uygulama ve derleme ayrıntıları: [`gecko/README.md`](../gecko/README.md).
 
-> 1.0.x (WebView/Chromium) hattı farklı bir imzalama anahtarı kullandığı için
-> 2.0 kurulmadan önce eski ANKA kaldırılmalıdır.
+> APK, GitHub Release varlığı olarak indirilir; bu klasördeki `GECKO-INDIRME.md`
+> doğrulanmış dosya adı, boyut, SHA-256 ve kurulum adımlarını taşır.
+> 1.0.x ve 2.0 farklı anahtarlarla imzalandığı için 2.0 kurulmadan önce eski
+> ANKA kaldırılmalıdır.
