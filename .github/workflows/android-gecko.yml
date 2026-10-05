@@ -102,14 +102,20 @@ jobs:
         run: python3 tools/gecko/make_tracker_list.py
 
       - name: Derle
+        id: gradle
         env:
           GECKO_VERSION: ${{ steps.gecko.outputs.version }}
         run: |
+          set -o pipefail
           cd gecko
           gradle assembleRelease \
             -PgeckoviewVersion="$GECKO_VERSION" \
             -PankaAbis=arm64-v8a \
-            --no-daemon --stacktrace
+            --no-daemon --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/anka-gradle.log"
+
+      - name: Gradle hata özeti
+        if: failure() && steps.gradle.outcome == 'failure'
+        run: python3 tools/gecko/report_gradle_failure.py "$RUNNER_TEMP/anka-gradle.log"
 
       - name: APK'yı doğrula
         run: |
