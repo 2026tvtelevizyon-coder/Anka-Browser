@@ -75,13 +75,15 @@ jobs:
       - name: Commit Gradle log on failure
         if: failure()
         run: |
+          set -x
           git config user.name "ci-diagnostics"
           git config user.email "ci@github-actions"
-          git checkout -b ci-logs || git checkout ci-logs
+          ls -la gradle-debug.log || echo "LOG DOSYASI YOK"
+          git checkout -B ci-logs
           git pull --rebase origin ci-logs 2>/dev/null || true
-          cp -f gradle-debug.log . 2>/dev/null || true
-          git add -f gradle-debug.log 2>/dev/null || true
-          git commit -m "ci-logs: run $GITHUB_RUN_ID" || true
+          git add -f gradle-debug.log
+          git status --short
+          git commit -m "ci-logs: run $GITHUB_RUN_ID"
           git push origin ci-logs --force
 
       - name: Build Release APK (debug-signed, installable)
