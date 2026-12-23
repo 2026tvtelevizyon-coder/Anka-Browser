@@ -82,12 +82,19 @@ jobs:
           {
             echo "## CI build failure — run $GITHUB_RUN_ID"
             echo ""
-            echo "### Workspace"
-            pwd; ls -la | head -30
-            echo ""
-            echo "### gradle-debug.log (son 150 satır)"
+            echo "### Derleyici hataları (e: satırları)"
             echo '```'
-            tail -n 150 gradle-debug.log 2>/dev/null | head -c 55000 || echo "DOSYA YOK"
+            grep -nE '^e: |^.*error: ' gradle-debug.log 2>/dev/null | head -n 120 || echo "bulunamadı"
+            echo '```'
+            echo ""
+            echo "### What went wrong"
+            echo '```'
+            awk '/What went wrong/{flag=1} flag{print} /^Try:/{if(flag) exit}' gradle-debug.log 2>/dev/null | head -n 40 || true
+            echo '```'
+            echo ""
+            echo "### gradle-debug.log (son 120 satır)"
+            echo '```'
+            tail -n 120 gradle-debug.log 2>/dev/null | head -c 45000 || echo "DOSYA YOK"
             echo ""
             echo '```'
           } > /tmp/ci-report.md

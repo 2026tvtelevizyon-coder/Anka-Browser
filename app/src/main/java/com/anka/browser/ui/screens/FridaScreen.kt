@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 fun FridaScreen(vm: BrowserViewModel) {
     val context = LocalContext.current
     val state by FridaManager.state.collectAsState()
-    var processes by remember { mutableStateOf<List<FridaManager.ProcInfo>>(emptyList()) }
+    var processes by remember { mutableStateOf<List<ProcInfo>>(emptyList()) }
     var procQuery by remember { mutableStateOf("") }
     var selectedScript by remember { mutableStateOf<FridaScript?>(null) }
     var editorCode by remember { mutableStateOf("") }
