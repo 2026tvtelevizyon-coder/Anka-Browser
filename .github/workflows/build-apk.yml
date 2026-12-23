@@ -34,9 +34,10 @@ jobs:
 
       - name: Install Gradle 8.10.2
         run: |
-          curl -L -o /tmp/gradle.zip https://github.com/gradle/gradle/releases/download/v8.10.2/gradle-8.10.2-bin.zip
+          curl -L --fail --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
           unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-8.10.2/bin" >> "$GITHUB_PATH"
+          /opt/gradle-8.10.2/bin/gradle --version
 
       - name: Bundle Frida (official release, arm64)
         # APK'ya gömülü frida-server + frida-gadget (Frida 16.5.7).
