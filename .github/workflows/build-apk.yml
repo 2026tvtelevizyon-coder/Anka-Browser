@@ -56,10 +56,26 @@ jobs:
           ls -lh app/src/main/assets/frida/
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --stacktrace 2>&1 | tee gradle-debug.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload Gradle logs (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-logs
+          path: |
+            gradle-debug.log
+            app/build/reports/**
+          if-no-files-found: ignore
 
       - name: Build Release APK (debug-signed, installable)
-        run: gradle :app:assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --stacktrace 2>&1 | tee gradle-release.log
+          exit ${PIPESTATUS[0]}
 
       - name: Rename APKs
         run: |
