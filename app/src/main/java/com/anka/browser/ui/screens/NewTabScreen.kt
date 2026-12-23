@@ -140,11 +140,11 @@ fun NewTabScreen(vm: BrowserViewModel) {
             item {
                 Text("Uygulama", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickLink(Icons.Filled.BugReport, "Frida Lab — gömülü Frida") { vm.setPage(Page.Frida) }
-                    QuickLink(Icons.Filled.Terminal, "Geliştirici Konsolu") { vm.setPage(Page.DevTools) }
-                    QuickLink(Icons.Filled.Extension, "Eklentiler (JS)") { vm.setPage(Page.Extensions) }
-                    QuickLink(Icons.Filled.Download, "İndirilenler") { vm.setPage(Page.Downloads) }
-                    QuickLink(Icons.Filled.History, "Geçmiş") { vm.setPage(Page.History) }
+                    QuickLink(Icons.Filled.BugReport, "Frida Lab — gömülü Frida") { vm.page = Page.Frida }
+                    QuickLink(Icons.Filled.Terminal, "Geliştirici Konsolu") { vm.page = Page.DevTools }
+                    QuickLink(Icons.Filled.Extension, "Eklentiler (JS)") { vm.page = Page.Extensions }
+                    QuickLink(Icons.Filled.Download, "İndirilenler") { vm.page = Page.Downloads }
+                    QuickLink(Icons.Filled.History, "Geçmiş") { vm.page = Page.History }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }

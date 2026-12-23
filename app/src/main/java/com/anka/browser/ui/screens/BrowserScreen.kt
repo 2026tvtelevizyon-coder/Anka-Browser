@@ -57,7 +57,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            IconButton(onClick = { vm.setPage(Page.Tabs) }) { Icon(Icons.Filled.Tab, "Sekmeler") }
+            IconButton(onClick = { vm.page = Page.Tabs }) { Icon(Icons.Filled.Tab, "Sekmeler") }
             IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, "Menü") }
         }
 
@@ -153,7 +153,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
             ) {
                 OutlinedTextField(
                     value = vm.findQuery,
-                    onValueChange = { vm.setFindQuery(it) },
+                    onValueChange = { vm.findQuery = it },
                     placeholder = { Text("Sayfada bul...") },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
@@ -200,7 +200,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                     tint = if (vm.isBookmarked(tab.url)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = { vm.setFindVisible(true) }) { Icon(Icons.Filled.FindInPage, "Sayfada bul") }
+            IconButton(onClick = { vm.findVisible = true }) { Icon(Icons.Filled.FindInPage, "Sayfada bul") }
             IconButton(onClick = vm::shareCurrentUrl) { Icon(Icons.Filled.Share, "Paylaş") }
             IconButton(onClick = vm::togglePin) {
                 Icon(if (tab.isPinned) Icons.Filled.PushPin else Icons.Filled.PushPin, "Sabitle")
@@ -214,15 +214,15 @@ fun BrowserScreen(vm: BrowserViewModel) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 MenuItem(Icons.Filled.Add, "Yeni sekme") { vm.newTab(); showMenu = false }
                 MenuItem(Icons.Filled.VisibilityOff, "Gizli sekme aç") { vm.newTab(incognito = true); showMenu = false }
-                MenuItem(Icons.Filled.Tab, "Tüm sekmeler") { vm.setPage(Page.Tabs); showMenu = false }
-                MenuItem(Icons.Filled.Star, "Yer imleri") { vm.setPage(Page.Bookmarks); showMenu = false }
-                MenuItem(Icons.Filled.History, "Geçmiş") { vm.setPage(Page.History); showMenu = false }
-                MenuItem(Icons.Filled.Download, "İndirilenler") { vm.setPage(Page.Downloads); showMenu = false }
-                MenuItem(Icons.Filled.Extension, "Eklentiler") { vm.setPage(Page.Extensions); showMenu = false }
-                MenuItem(Icons.Filled.BugReport, "Frida Lab") { vm.setPage(Page.Frida); showMenu = false }
-                MenuItem(Icons.Filled.Terminal, "Geliştirici konsolu") { vm.setPage(Page.DevTools); showMenu = false }
+                MenuItem(Icons.Filled.Tab, "Tüm sekmeler") { vm.page = Page.Tabs; showMenu = false }
+                MenuItem(Icons.Filled.Star, "Yer imleri") { vm.page = Page.Bookmarks; showMenu = false }
+                MenuItem(Icons.Filled.History, "Geçmiş") { vm.page = Page.History; showMenu = false }
+                MenuItem(Icons.Filled.Download, "İndirilenler") { vm.page = Page.Downloads; showMenu = false }
+                MenuItem(Icons.Filled.Extension, "Eklentiler") { vm.page = Page.Extensions; showMenu = false }
+                MenuItem(Icons.Filled.BugReport, "Frida Lab") { vm.page = Page.Frida; showMenu = false }
+                MenuItem(Icons.Filled.Terminal, "Geliştirici konsolu") { vm.page = Page.DevTools; showMenu = false }
                 MenuItem(Icons.Filled.Article, "Okuyucu modu") { vm.openReader(); showMenu = false }
-                MenuItem(Icons.Filled.FindInPage, "Sayfada bul") { vm.setFindVisible(true); showMenu = false }
+                MenuItem(Icons.Filled.FindInPage, "Sayfada bul") { vm.findVisible = true; showMenu = false }
                 MenuItem(Icons.Filled.DesktopWindows, if (vm.settings.desktopMode) "Masaüstü modu: Açık" else "Masaüstü modu: Kapalı") {
                     val s = vm.settings.copy(desktopMode = !vm.settings.desktopMode)
                     vm.updateSettings(s)
@@ -233,7 +233,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                 MenuItem(Icons.Filled.Lock, if (vm.settings.adBlock) "Reklam engelleyici: Açık" else "Reklam engelleyici: Kapalı") {
                     vm.updateSettings(vm.settings.copy(adBlock = !vm.settings.adBlock)); showMenu = false
                 }
-                MenuItem(Icons.Filled.Settings, "Ayarlar") { vm.setPage(Page.Settings); showMenu = false }
+                MenuItem(Icons.Filled.Settings, "Ayarlar") { vm.page = Page.Settings; showMenu = false }
                 Spacer(Modifier.height(24.dp))
             }
         }

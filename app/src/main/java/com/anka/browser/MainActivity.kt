@@ -32,19 +32,19 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         NavigationBar {
                             NavItem(Icons.Filled.Home, "Tarayıcı", vm.page == Page.Browser || vm.page == Page.NewTab) {
-                                vm.setPage(Page.Browser)
+                                vm.page = Page.Browser
                             }
                             NavItem(Icons.Filled.Tab, "Sekmeler", vm.page == Page.Tabs) {
-                                vm.setPage(Page.Tabs)
+                                vm.page = Page.Tabs
                             }
                             NavItem(Icons.Filled.AddCircle, "Yeni Sekme", false) {
                                 vm.newTab()
                             }
                             NavItem(Icons.Filled.BugReport, "Frida Lab", vm.page == Page.Frida) {
-                                vm.setPage(Page.Frida)
+                                vm.page = Page.Frida
                             }
                             NavItem(Icons.Filled.Settings, "Ayarlar", vm.page == Page.Settings) {
-                                vm.setPage(Page.Settings)
+                                vm.page = Page.Settings
                             }
                         }
                     }
