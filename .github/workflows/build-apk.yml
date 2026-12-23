@@ -24,7 +24,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: google/android-actions/setup-android@v3
+        uses: android-actions/setup-android@v3
 
       - name: Install SDK platform & build-tools
         run: |
