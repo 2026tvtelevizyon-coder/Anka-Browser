@@ -161,7 +161,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                 )
                 IconButton(onClick = { vm.runFind(false) }) { Icon(Icons.Filled.KeyboardArrowUp, "Önceki") }
                 IconButton(onClick = { vm.runFind(true) }) { Icon(Icons.Filled.KeyboardArrowDown, "Sonraki") }
-                IconButton(onClick = { vm.setFindVisible(false) }) { Icon(Icons.Filled.Close, "Kapat") }
+                IconButton(onClick = { vm.hideFindBar() }) { Icon(Icons.Filled.Close, "Kapat") }
             }
             if (vm.findInfo.isNotBlank()) {
                 Text(vm.findInfo, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp))

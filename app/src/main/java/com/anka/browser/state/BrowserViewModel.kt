@@ -26,7 +26,6 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     var settings by mutableStateOf(AppSettings())
         private set
     var page by mutableStateOf(Page.NewTab)
-        private set
     var bookmarks by mutableStateOf<MutableList<Bookmark>>(mutableListOf())
         private set
     var history by mutableStateOf<MutableList<HistoryEntry>>(mutableListOf())
@@ -41,9 +40,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     var consoleLines by mutableStateOf<List<String>>(emptyList())
         private set
     var findVisible by mutableStateOf(false)
-        private set
     var findQuery by mutableStateOf("")
-        private set
     var findInfo by mutableStateOf("")
         private set
 
@@ -117,8 +114,6 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             persistTabs()
         }
     }
-
-    fun setPage(p: Page) { page = p }
 
     fun navigate(input: String) {
         val trimmed = input.trim()
@@ -341,8 +336,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearConsole() { consoleLines = emptyList() }
 
-    fun setFindVisible(visible: Boolean) { findVisible = visible; if (!visible) findInfo = "" }
-    fun setFindQuery(q: String) { findQuery = q }
+    fun hideFindBar() { findVisible = false; findInfo = "" }
     fun runFind(forward: Boolean = true) {
         val tab = activeTab ?: return
         if (findQuery.isBlank()) return
