@@ -38,7 +38,7 @@ fun LetterAvatar(text: String, size: Int = 40, incognito: Boolean = false) {
         Text(
             text = text.take(1).uppercase(),
             color = Color.White, fontWeight = FontWeight.Bold,
-            fontSize = (size / 2).dp, maxLines = 1
+            fontSize = (size / 2).sp, maxLines = 1
         )
     }
 }
@@ -74,8 +74,8 @@ fun EmptyState(iconText: String, title: String, message: String) {
 @Composable
 fun UrlRow(
     title: String, url: String, incognito: Boolean = false,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)

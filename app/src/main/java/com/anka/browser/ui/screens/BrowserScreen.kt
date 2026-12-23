@@ -29,12 +29,11 @@ fun BrowserScreen(vm: BrowserViewModel) {
     val tab = vm.activeTab ?: return
     val state = vm.activeState
     var omniboxText by remember(tab.id) { mutableStateOf(tab.url) }
-    var omniboxFocused by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(state?.url) {
-        if (!omniboxFocused) omniboxText = state?.url ?: tab.url
+        omniboxText = state?.url ?: tab.url
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -158,7 +157,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                     placeholder = { Text("Sayfada bul...") },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
-                    onKeyboardAction = { vm.runFind(true) }
+                    keyboardActions = KeyboardActions(onGo = { vm.runFind(true) })
                 )
                 IconButton(onClick = { vm.runFind(false) }) { Icon(Icons.Filled.KeyboardArrowUp, "Önceki") }
                 IconButton(onClick = { vm.runFind(true) }) { Icon(Icons.Filled.KeyboardArrowDown, "Sonraki") }
@@ -177,7 +176,6 @@ fun BrowserScreen(vm: BrowserViewModel) {
             OutlinedTextField(
                 value = omniboxText,
                 onValueChange = { omniboxText = it },
-                onFocusChanged = { omniboxFocused = it.isFocused },
                 placeholder = { Text("${com.anka.browser.data.SearchEngines.name(vm.settings.searchEngine)} ile ara veya URL yaz") },
                 singleLine = true,
                 leadingIcon = {
@@ -191,7 +189,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { vm.navigate(omniboxText); omniboxFocused = false }),
+                keyboardActions = KeyboardActions(onGo = { vm.navigate(omniboxText) }),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.weight(1f)
             )

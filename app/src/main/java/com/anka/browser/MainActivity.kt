@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @androidx.compose.runtime.Composable
-    private fun NavItem(
+    private fun androidx.compose.foundation.layout.RowScope.NavItem(
         icon: androidx.compose.ui.graphics.vector.ImageVector,
         label: String,
         selected: Boolean,
@@ -90,6 +90,6 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun BoxWithPadding(padding: androidx.compose.foundation.layout.PaddingValues, content: @androidx.compose.runtime.Composable () -> Unit) {
-        androidx.compose.foundation.layout.Box(modifier = androidx.compose.foundation.layout.Modifier.padding(padding)) { content() }
+        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.padding(padding)) { content() }
     }
 }
