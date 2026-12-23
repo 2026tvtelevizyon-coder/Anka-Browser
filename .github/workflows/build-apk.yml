@@ -1,0 +1,91 @@
+name: Build Anka Browser APK
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: google/android-actions/setup-android@v3
+
+      - name: Install SDK platform & build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install Gradle 8.10.2
+        run: |
+          curl -L -o /tmp/gradle.zip https://github.com/gradle/gradle/releases/download/v8.10.2/gradle-8.10.2-bin.zip
+          unzip -q /tmp/gradle.zip -d /opt
+          echo "/opt/gradle-8.10.2/bin" >> "$GITHUB_PATH"
+
+      - name: Bundle Frida (official release, arm64)
+        # APK'ya gömülü frida-server + frida-gadget (Frida 16.5.7).
+        # İndirme başarısız olursa derleme yine de devam eder; uygulama
+        # Frida dosyalarını ilk açılışta / isteğe bağlı indirme ile alabilir.
+        continue-on-error: true
+        run: |
+          set +e
+          mkdir -p app/src/main/assets/frida
+          curl -L --fail -o /tmp/frida-server.xz \
+            "https://github.com/frida/frida/releases/download/16.5.7/frida-server-16.5.7-android-arm64.xz"
+          xz -dc /tmp/frida-server.xz > app/src/main/assets/frida/frida-server
+          curl -L --fail -o /tmp/gadget.xz \
+            "https://github.com/frida/frida/releases/download/16.5.7/frida-gadget-16.5.7-android-arm64.so.xz"
+          xz -dc /tmp/gadget.xz > app/src/main/assets/frida/libfrida-gadget.so
+          ls -lh app/src/main/assets/frida/
+
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Build Release APK (debug-signed, installable)
+        run: gradle :app:assembleRelease --stacktrace
+
+      - name: Rename APKs
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Anka-Browser-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk Anka-Browser-release.apk
+          ls -lh *.apk
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anka-Browser-APK
+          path: |
+            Anka-Browser-debug.apk
+            Anka-Browser-release.apk
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Anka Browser APK (latest build)
+          draft: false
+          prerelease: false
+          files: |
+            Anka-Browser-debug.apk
+            Anka-Browser-release.apk
+          body: |
+            Anka Browser — Firefox (GeckoView 138) tabanlı Android tarayıcısı.
+            Frida Lab gömülü Frida 16.5.7 (frida-server + frida-gadget) içerir.
+            Kurulu APK'yı indirin ve Android 8.0+ cihazınıza yükleyin.

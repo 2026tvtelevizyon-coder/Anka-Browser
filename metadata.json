@@ -1,6 +1,0 @@
-{
-  "name": "Anka Browser",
-  "description": "Google Chrome masaüstü deneyimini yansıtan modern, hızlı ve şık Anka Browser masaüstü arayüzü.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
