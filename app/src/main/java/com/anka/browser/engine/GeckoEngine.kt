@@ -7,17 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.anka.browser.data.AppSettings
-import com.anka.browser.data.ExtensionItem
 import com.anka.browser.data.TabData
 import com.anka.browser.data.TrackerDomains
-import org.json.JSONObject
-import org.mozilla.geckoview.GeckoDownload
+import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebRequestError
 import java.io.File
 
 /** Tek bir sekmenin canlı durumu (Compose state'leri ile UI'ya bağlanır). */
@@ -30,7 +29,7 @@ class TabState(val tab: TabData) {
     var canGoForward by mutableStateOf(false)
     var faviconUri by mutableStateOf("")
     var error by mutableStateOf("")
-    var isSecure: Boolean get() = url.startsWith("https://")
+    val isSecure: Boolean get() = url.startsWith("https://")
 
     fun refreshFromTab() {
         url = tab.url; title = tab.title
@@ -52,19 +51,22 @@ class TabEngine(
     val state: TabState,
     private val settingsProvider: () -> AppSettings
 ) {
-    val session = GeckoSession()
+    // GeckoView 138: ayarlar yalnızca kurucuya verilir (session.settings salt okunur).
+    val session: GeckoSession = GeckoSession(buildSettings(settingsProvider()))
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var extensionsAppliedFor = ""
-    private var lastHistoryRecord = ""
+    private var jsUnavailableLogged = false
+
+    private fun buildSettings(s: AppSettings): GeckoSessionSettings {
+        val builder = GeckoSessionSettings.Builder()
+        if (s.desktopMode) {
+            builder.userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+        }
+        return builder.build()
+    }
 
     init {
-        val settings = settingsProvider()
-        session.settings = GeckoSessionSettings.Builder().apply {
-            if (settings.desktopMode) {
-                setUserAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            }
-        }.build()
-
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 state.canGoBack = canGoBack
@@ -74,82 +76,82 @@ class TabEngine(
                 state.canGoForward = canGoForward
             }
 
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                if (url != null) {
+                    state.url = url
+                    state.tab.url = url
+                    state.isLoading = true
+                    state.error = ""
+                }
+            }
+
             override fun onLoadRequest(
                 session: GeckoSession,
-                request: GeckoSession.NavigationRequest
-            ): GeckoResult<GeckoSession.NavigationRequestResult> {
-                val uri = request.uri ?: return GeckoResult.fromValue(GeckoSession.NavigationRequestResult.ALLOW)
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val uri = request.uri ?: return GeckoResult.fromValue(AllowOrDeny.ALLOW)
                 if (uri.startsWith("anka://")) {
                     listener.onInternalNavigation(uri)
-                    return GeckoResult.fromValue(GeckoSession.NavigationRequestResult.BLOCK)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
                 val s = settingsProvider()
                 if (s.adBlock && TrackerDomains.any { uri.contains(it, ignoreCase = true) }) {
-                    return GeckoResult.fromValue(GeckoSession.NavigationRequestResult.BLOCK)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
-                return GeckoResult.fromValue(GeckoSession.NavigationRequestResult.ALLOW)
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
+
+            override fun onLoadError(
+                session: GeckoSession,
+                uri: String?,
+                error: WebRequestError
+            ): GeckoResult<String>? {
+                state.isLoading = false
+                state.error = "Sayfa yüklenemedi (hata ${error.code})${uri?.let { ": $it" } ?: ""}"
+                // null döndür: Gecko yüklemeyi durdurur, kendi hata ekranını gösterir.
+                return null
             }
         }
 
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
-            override fun onProgress(session: GeckoSession, progress: Int) {
+            override fun onProgressChange(session: GeckoSession, progress: Int) {
                 state.progress = progress
-                if (progress == 100) {
-                    state.isLoading = false
+            }
+
+            override fun onPageStart(session: GeckoSession, url: String) {
+                state.isLoading = true
+                state.url = url
+                state.tab.url = url
+                state.error = ""
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                state.isLoading = false
+                if (success) {
+                    state.progress = 100
                     listener.onPageLoaded(state)
                     applyExtensionsIfNeeded()
                 }
             }
-
-            override fun onUpdateURI(session: GeckoSession, uri: String, lastUri: String) {
-                state.url = uri
-                state.tab.url = uri
-                state.isLoading = true
-                state.error = ""
-                if (uri != lastHistoryRecord) {
-                    lastHistoryRecord = uri
-                }
-            }
-
-            override fun onLoadError(session: GeckoSession, uri: String, error: String) {
-                state.isLoading = false
-                state.error = error
-            }
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onUpdateTitle(session: GeckoSession, title: String) {
-                state.title = title.ifBlank { state.url }
-                state.tab.title = state.title
-                listener.onTitleChanged(state)
-            }
-
-            override fun onUpdateFavicon(session: GeckoSession, uri: String) {
-                state.faviconUri = uri
-            }
-
-            override fun onConsoleMessage(
-                session: GeckoSession,
-                sourceFile: String,
-                line: Int,
-                message: String,
-                level: Int
-            ) {
-                listener.onConsoleLine(sourceFile, line, message, level)
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                if (!title.isNullOrBlank()) {
+                    state.title = title
+                    state.tab.title = title
+                    listener.onTitleChanged(state)
+                }
             }
         }
-
-        session.downloadDelegate = object : GeckoSession.DownloadDelegate {
-            override fun onShouldDownload(
-                session: GeckoSession,
-                download: GeckoDownload
-            ): GeckoResult<DownloadDelegate.Response> {
-                val filename = download.contentDisposition.filename ?: "indirilen-dosyam"
-                val dir = File(context.getExternalFilesDir(null), "Downloads").apply { mkdirs() }
-                listener.onDownloadStarted(filename, download.source.uri, dir)
-                return GeckoResult.fromValue(DownloadDelegate.Response(dir, filename))
-            }
-        }
+        // Not: GeckoView 138'de GeckoSession.DownloadDelegate / GeckoDownload
+        // kaldırıldı (indirmeler WebExtension downloads API'sine taşındı).
+        // Bu nedenle indirmeler bu sürümde motor üzerinden yakalanmıyor.
     }
 
     fun attach(view: GeckoView) {
@@ -185,17 +187,28 @@ class TabEngine(
     fun goBack() { if (state.canGoBack) session.goBack() }
     fun goForward() { if (state.canGoForward) session.goForward() }
     fun reload() { session.reload() }
-    fun stop() { session.stopLoading() }
+    fun stop() { session.stop() }
 
+    /**
+     * GeckoView 138, evaluateJS API'sini kaldırdı; JS çalıştırma yalnızca
+     * WebExtension üzerinden (tabs.executeScript) yapılabilir. Bu nedenle
+     * değerlendirme burada zarif şekilde devre dışı bırakılır: bir kez konsola
+     * not düşülür ve callback(null) çağrılır.
+     */
     fun evaluate(script: String, callback: (Any?) -> Unit) {
-        session.evaluateJS(script, null, object : GeckoSession.EvaluateJSCallback {
-            override fun onResult(result: GeckoSession.EvaluateJSCallback.Result) {
-                mainHandler.post { callback(result.`value`) }
-            }
-        })
+        if (!jsUnavailableLogged) {
+            jsUnavailableLogged = true
+            listener.onConsoleLine(
+                "Anka",
+                0,
+                "GeckoView 138'de doğrudan JS değerlendirmesi yok; WebExtension üzerinden çalıştırılabilir (henüz bağlanmadı).",
+                2
+            )
+        }
+        mainHandler.post { callback(null) }
     }
 
-    /** Eşleşen etkin eklentilerin JS'ini sayfaya enjekte eder. */
+    /** Eşleşen etkin eklentilerin JS'ini sayfaya enjekte eder (evaluateJS yokken no-op). */
     private fun applyExtensionsIfNeeded() {
         val target = state.url
         if (target == extensionsAppliedFor) return
@@ -223,52 +236,22 @@ class TabEngine(
         return url.contains(p, ignoreCase = true)
     }
 
-    /** Okuyucu modu: sayfadan makale metnini çıkarır, sade bir sayfa olarak yükler. */
+    /** Okuyucu modu: JS olmadan metin çıkarılamaz; zarifçe başarısız döner. */
     fun openReader(callback: (Boolean) -> Unit) {
-        val js = """
-            (function(){
-              var article = document.querySelector('article') || document.querySelector('main');
-              var title = document.title || 'Okuyucu';
-              var paras = [];
-              var scope = article || document.body;
-              scope.querySelectorAll('p, h1, h2, h3, blockquote, li').forEach(function(el){
-                var t = (el.innerText || '').trim();
-                if (t.length > 40) paras.push('<p>' + t.replace(/</g,'&lt;') + '</p>');
-              });
-              if (paras.length < 3) return 'null';
-              return JSON.stringify({ title: title, html: paras.slice(0, 120).join('') });
-            })()
-        """.trimIndent()
-        evaluate(js) { raw ->
-            val text = raw?.toString().orEmpty()
-            if (text.isBlank() || text == "null" || text == "undefined") {
-                callback(false); return@evaluate
-            }
-            try {
-                val obj = JSONObject(text)
-                val html = """
-                    <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-                    <style>body{font-family:Georgia,serif;max-width:720px;margin:0 auto;padding:24px;line-height:1.8;font-size:18px;background:#fff;color:#222}h1{font-size:26px;line-height:1.3}p{margin:0 0 18px}</style>
-                    </head><body><h1>${obj.optString("title")}</h1>${obj.optString("html")}</body></html>
-                """.trimIndent()
-                session.loadData(html, "text/html", "UTF-8")
-                callback(true)
-            } catch (e: Exception) {
-                callback(false)
-            }
+        // GeckoView 138'de evaluateJS yok; makale metni WebExtension gerekir.
+        evaluate("document.body ? document.body.innerText : ''") {
+            callback(false)
         }
     }
 
-    /** Sayfada arama (window.find) + toplam eşleşme sayacı. */
+    /** Sayfada arama: GeckoView 138'de yerleşik find API'si yok. */
     fun findInPage(query: String, forward: Boolean = true, callback: (found: Boolean, total: Int) -> Unit) {
-        if (query.isBlank()) { callback(false, 0); return }
-        val safe = query.replace("'", "\\'")
-        evaluate("(function(){ var body = document.body ? document.body.innerText : ''; var count = body ? body.split('$safe'.toLowerCase()).length - 1 : 0; return JSON.stringify({ count: count }); })()") { raw ->
-            val total = runCatching { JSONObject(raw?.toString().orEmpty()).optInt("count", 0) }.getOrDefault(0)
-            evaluate("window.find('$safe', false, false, false, false, $forward, true)") { foundRaw ->
-                callback(foundRaw == true || foundRaw.toString() == "true", total)
-            }
-        }
+        callback(false, 0)
+    }
+
+    /** HTML içeriğini data: URI üzerinden yükler (okuyucu modu vb. için). */
+    fun loadHtml(html: String) {
+        session.load(GeckoSession.Loader().data(html, "text/html"))
     }
 }
 

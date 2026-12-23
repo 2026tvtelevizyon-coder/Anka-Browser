@@ -38,7 +38,7 @@ fun LetterAvatar(text: String, size: Int = 40, incognito: Boolean = false) {
         Text(
             text = text.take(1).uppercase(),
             color = Color.White, fontWeight = FontWeight.Bold,
-            fontSize = (size / 2.2).dp, maxLines = 1
+            fontSize = (size / 2).dp, maxLines = 1
         )
     }
 }

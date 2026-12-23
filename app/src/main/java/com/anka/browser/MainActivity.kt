@@ -90,6 +90,6 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun BoxWithPadding(padding: androidx.compose.foundation.layout.PaddingValues, content: @androidx.compose.runtime.Composable () -> Unit) {
-        androidx.compose.foundation.layout.Box(modifier = androidx.compose.foundation.layout.padding(padding)) { content() }
+        androidx.compose.foundation.layout.Box(modifier = androidx.compose.foundation.layout.Modifier.padding(padding)) { content() }
     }
 }

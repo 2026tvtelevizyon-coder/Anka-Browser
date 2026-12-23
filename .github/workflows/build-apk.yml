@@ -82,9 +82,9 @@ jobs:
           {
             echo "## CI build failure — run $GITHUB_RUN_ID"
             echo ""
-            echo "### Derleyici hataları (e: satırları)"
+            echo "### Derleyici hataları (tam bloklar, ilk 60KB)"
             echo '```'
-            grep -nE '^e: |^.*error: ' gradle-debug.log 2>/dev/null | head -n 120 || echo "bulunamadı"
+            awk '/^e: /{f=1} f{print} /^\* What went wrong/{exit}' gradle-debug.log 2>/dev/null | head -c 60000 || echo "bulunamadı"
             echo '```'
             echo ""
             echo "### What went wrong"

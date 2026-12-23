@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.anka.browser.data.FridaScript
 import com.anka.browser.frida.FridaManager
 import com.anka.browser.frida.FridaScripts
+import com.anka.browser.frida.ProcInfo
 import com.anka.browser.state.BrowserViewModel
 import com.anka.browser.ui.components.OutlinedCard
 import com.anka.browser.ui.components.PhoenixHeader
