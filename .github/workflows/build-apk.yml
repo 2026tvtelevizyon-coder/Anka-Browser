@@ -71,6 +71,19 @@ jobs:
             app/build/reports/**
           if-no-files-found: ignore
 
+      # Log indirme sunucusu erişilemezse teşhis için logu ci-logs dalına commit'le.
+      - name: Commit Gradle log on failure
+        if: failure()
+        run: |
+          git config user.name "ci-diagnostics"
+          git config user.email "ci@github-actions"
+          git checkout -b ci-logs || git checkout ci-logs
+          git pull --rebase origin ci-logs 2>/dev/null || true
+          cp -f gradle-debug.log . 2>/dev/null || true
+          git add gradle-debug.log 2>/dev/null || true
+          git commit -m "ci-logs: run $GITHUB_RUN_ID" || true
+          git push origin ci-logs --force
+
       - name: Build Release APK (debug-signed, installable)
         run: |
           set -o pipefail
