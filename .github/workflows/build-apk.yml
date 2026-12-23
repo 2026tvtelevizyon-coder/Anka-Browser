@@ -75,13 +75,20 @@ jobs:
       - name: Commit Gradle log on failure
         if: failure()
         run: |
-          set -x
+          {
+            echo "PWD: $(pwd)"
+            echo "--- ls -la ---"
+            ls -la
+            echo "--- find *.log ---"
+            find . -maxdepth 3 -name "*.log" -exec ls -la {} \; 2>/dev/null || true
+            echo "--- gradle-debug.log ---"
+            cat gradle-debug.log 2>/dev/null || echo "DOSYA YOK"
+          } > ci-status.txt 2>&1
           git config user.name "ci-diagnostics"
           git config user.email "ci@github-actions"
-          ls -la gradle-debug.log || echo "LOG DOSYASI YOK"
           git checkout -B ci-logs
           git pull --rebase origin ci-logs 2>/dev/null || true
-          git add -f gradle-debug.log
+          git add -f ci-status.txt gradle-debug.log 2>/dev/null || true
           git status --short
           git commit -m "ci-logs: run $GITHUB_RUN_ID"
           git push origin ci-logs --force
