@@ -168,11 +168,9 @@ jobs:
           set -euo pipefail
           git config --global user.email "ci@github-actions"
           git config --global user.name "github-actions"
-          TOKEN=$(git config --get remote.origin.url | sed -n 's#https://\([^@]*\)@.*#\1#p')
-          [ -n "$TOKEN" ] || { echo "token bulunamadı"; exit 0; }
           rm -rf /tmp/apk-archive && git init -q -b apk-archive /tmp/apk-archive
           cd /tmp/apk-archive
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           cd "$GITHUB_WORKSPACE"
           split -b 40M Anka-Browser-debug.apk /tmp/apk-archive/debug-
           split -b 40M Anka-Browser-release.apk /tmp/apk-archive/release-
