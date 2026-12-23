@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -71,9 +72,10 @@ jobs:
             app/build/reports/**
           if-no-files-found: ignore
 
-      # Log indirme sunucusu erişilemezse teşhis için logu issue olarak yaz.
+      # Teşhis: logu issue olarak yaz (boyut sınırı: issue gövdesi 65536 karakter).
       - name: Report Gradle log on failure
         if: failure()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -83,13 +85,49 @@ jobs:
             echo "### Workspace"
             pwd; ls -la | head -30
             echo ""
-            echo "### gradle-debug.log (son 400 satır)"
+            echo "### gradle-debug.log (son 150 satır)"
             echo '```'
-            tail -n 400 gradle-debug.log 2>/dev/null || echo "DOSYA YOK"
+            tail -n 150 gradle-debug.log 2>/dev/null | head -c 55000 || echo "DOSYA YOK"
+            echo ""
             echo '```'
           } > /tmp/ci-report.md
-          gh issue create --title "CI build failure — run $GITHUB_RUN_ID" --body-file /tmp/ci-report.md \
-            --label ci-failure 2>/dev/null || gh issue create --title "CI build failure — run $GITHUB_RUN_ID" --body-file /tmp/ci-report.md
+          gh issue create --title "CI build failure — run $GITHUB_RUN_ID" --body-file /tmp/ci-report.md || true
+
+      # Teşhis (yedek kanal): tam logu Git Data API ile ci-logs branch'ine arşivle.
+      - name: Archive Gradle log to ci-logs branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          F="gradle-${GITHUB_RUN_ID}.log"
+          [ -f gradle-debug.log ] || { echo "gradle-debug.log bulunamadı"; exit 0; }
+          cp gradle-debug.log "/tmp/$F"
+          BLOB=$(gh api -X POST "repos/$REPO/git/blobs" -f encoding=base64 -f content="$(base64 -w0 "/tmp/$F")" --jq .sha)
+          echo "blob: $BLOB"
+          # ci-logs branch'inin mevcut commit'ini bul (yoksa boş ağaç).
+          PARENT=$(gh api "repos/$REPO/git/refs/heads/ci-logs" --jq .object.sha 2>/dev/null || true)
+          if [ -n "$PARENT" ]; then
+            BASE_TREE=$(gh api "repos/$REPO/git/commits/$PARENT" --jq .tree.sha)
+            PARENT_ARG="--field parents[]=$PARENT"
+          else
+            BASE_TREE="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+            PARENT_ARG=""
+          fi
+          jq -n --arg p "$F" --arg sha "$BLOB" --arg bt "$BASE_TREE" \
+            '{base_tree: $bt, tree: [{path: $p, mode: "100644", type: "blob", sha: $sha}]}' > /tmp/tree.json
+          TREE=$(gh api -X POST "repos/$REPO/git/trees" --input /tmp/tree.json --jq .sha)
+          jq -n --arg m "CI log run $GITHUB_RUN_ID" --arg t "$TREE" --arg p "$PARENT" \
+            'if $p != "" then {message: $m, tree: $t, parents: [$p]} else {message: $m, tree: $t} end' > /tmp/commit.json
+          COMMIT=$(gh api -X POST "repos/$REPO/git/commits" --input /tmp/commit.json --jq .sha)
+          if [ -n "$PARENT" ]; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/ci-logs" -f sha="$COMMIT" -f force=false
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/ci-logs" -f sha="$COMMIT"
+          fi
+          echo "ci-logs branch'ine arşivlendi: $F ($COMMIT)"
 
       - name: Build Release APK (debug-signed, installable)
         run: |
