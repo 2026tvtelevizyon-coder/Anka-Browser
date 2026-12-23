@@ -158,35 +158,47 @@ object FridaManager {
         }
     }
 
-    private suspend fun download(urlStr: String, target: File, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "Anka-Browser/1.0")
-        }
-        try {
-            conn.connect()
-            val total = conn.contentLengthLong
-            conn.inputStream.use { input ->
-                FileOutputStream(target).use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var readTotal = 0L
-                    var n: Int
-                    while (input.read(buf).also { n = it } != -1) {
-                        out.write(buf, 0, n)
-                        readTotal += n
-                        if (total > 0) onProgress(((readTotal * 100) / total).toInt())
+    /**
+     * Resmi Frida release'inden `.xz` dosyası indirir ve çözümler.
+     * Çözme, yerleşik `org.tukaani.xz` (XZ4J) ile yapılır — sistem `xz`
+     * komutuna bağımlı değildir.
+     */
+    private suspend fun downloadXz(urlStr: String, target: File, onProgress: (Int) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val tmp = File(target.parentFile, "${target.name}.xz.tmp")
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "Anka-Browser/1.0")
+            }
+            try {
+                conn.connect()
+                val total = conn.contentLengthLong
+                conn.inputStream.use { input ->
+                    FileOutputStream(tmp).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var readTotal = 0L
+                        var n: Int
+                        while (input.read(buf).also { n = it } != -1) {
+                            out.write(buf, 0, n)
+                            readTotal += n
+                            if (total > 0) onProgress(((readTotal * 100) / total).toInt())
+                        }
                     }
                 }
+                // XZ çöz
+                tmp.inputStream().use { raw ->
+                    org.tukaani.xz.XZInputStream(raw).use { xz ->
+                        FileOutputStream(target).use { out -> xz.copyTo(out) }
+                    }
+                }
+                tmp.delete()
+            } finally {
+                conn.disconnect()
             }
-            // .xz dosyalarını çöz (xz komutu varsa), yoksa ham dosyayı bırak
-            if (target.name.endsWith(".xz")) { /* indirilenler zaten .xz değil; güvenlik önlemi */ }
-        } finally {
-            conn.disconnect()
         }
-    }
 
     private fun detectRoot(): Boolean {
         lastRootCheck?.let { return it }

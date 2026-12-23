@@ -12,6 +12,7 @@ import com.anka.browser.data.TabData
 import com.anka.browser.data.TrackerDomains
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoDownload
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
