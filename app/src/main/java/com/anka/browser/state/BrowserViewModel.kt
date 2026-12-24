@@ -45,7 +45,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     var findInfo by mutableStateOf("")
         private set
 
-    private val controller = BrowserController(
+    private val controller: BrowserController = BrowserController(
         context = context,
         listener = this,
         settingsProvider = { settings },
@@ -54,7 +54,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     val browserController: BrowserController get() = controller
 
     /** Mozilla eklenti mağazası (AMO) yöneticisi. */
-    val addonManager = AddonManager { controller.runtimeInstance }
+    val addonManager: AddonManager = AddonManager { controller.runtimeInstance }
 
     val activeTab: TabData?
         get() = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
