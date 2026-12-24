@@ -40,6 +40,10 @@ fun BrowserScreen(vm: BrowserViewModel) {
         omniboxText = state?.url ?: tab.url
     }
 
+    // Menüdeki eklenti araçları için kurulu eklentileri tazele.
+    LaunchedEffect(Unit) { vm.addonManager.refreshInstalled() }
+    val addonsState by vm.addonManager.state.collectAsState()
+
     Column(modifier = Modifier.fillMaxSize()) {
         // ---- Sekmeler en üstte ----
         if (!chromeHidden) {
@@ -220,6 +224,17 @@ fun BrowserScreen(vm: BrowserViewModel) {
                 MenuItem(Icons.Filled.History, "Geçmiş") { vm.page = Page.History; showMenu = false }
                 MenuItem(Icons.Filled.Download, "İndirilenler") { vm.page = Page.Downloads; showMenu = false }
                 MenuItem(Icons.Filled.Extension, "Eklentiler") { vm.page = Page.Extensions; showMenu = false }
+                // Kurulu eklentilerin kendi arayüzü (popup / ayarlar sayfası)
+                if (addonsState.installed.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Eklenti Araçları", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    addonsState.installed.forEach { ext ->
+                        MenuItem(Icons.Filled.Extension, ext.name) {
+                            showMenu = false
+                            vm.addonManager.openExtensionUi(ext) { url -> vm.newTab(url) }
+                        }
+                    }
+                }
                 MenuItem(Icons.Filled.BugReport, "Frida Lab") { vm.page = Page.Frida; showMenu = false }
                 MenuItem(Icons.Filled.Terminal, "Geliştirici konsolu") { vm.page = Page.DevTools; showMenu = false }
                 MenuItem(Icons.Filled.Article, "Okuyucu modu") { vm.openReader(); showMenu = false }
@@ -242,6 +257,34 @@ fun BrowserScreen(vm: BrowserViewModel) {
 
     // AMO'dan "Yükle"ye basınca çıkan kurulum onay ekranı
     AddonPromptDialogs(vm)
+
+    // Eklentinin kendi arayüzü (popup) — üç nokta menüsünden açılır.
+    addonsState.activePopup?.let { popup ->
+        ModalBottomSheet(onDismissRequest = { vm.addonManager.dismissPopup() }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Extension, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(popup.extensionName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { vm.addonManager.dismissPopup() }) {
+                        Icon(Icons.Filled.Close, "Kapat")
+                    }
+                }
+                AndroidView(
+                    factory = { ctx -> GeckoView(ctx) },
+                    update = { view ->
+                        if (view.session !== popup.session) {
+                            view.setSession(popup.session)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable

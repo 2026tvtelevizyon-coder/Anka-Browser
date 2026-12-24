@@ -44,6 +44,12 @@ data class PendingUpdatePrompt(
     val result: GeckoResult<AllowOrDeny>
 )
 
+/** Eklentinin kendi arayüzü (popup) açıkken gösterilen durum. */
+data class ActivePopup(
+    val extensionName: String,
+    val session: org.mozilla.geckoview.GeckoSession
+)
+
 data class AddonUiState(
     val installed: List<InstalledAddon> = emptyList(),
     val busy: Boolean = false,
@@ -51,7 +57,8 @@ data class AddonUiState(
     val logLines: List<String> = emptyList(),
     val pendingInstall: PendingInstallPrompt? = null,
     val pendingUpdate: PendingUpdatePrompt? = null,
-    val promptDelegateRegistered: Boolean = false
+    val promptDelegateRegistered: Boolean = false,
+    val activePopup: ActivePopup? = null
 )
 
 /**
@@ -66,6 +73,76 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     val state: StateFlow<AddonUiState> get() = _state
     private var promptDelegateSet = false
     private val installingUrls = mutableSetOf<String>()
+    private val actions = mutableMapOf<String, WebExtension.Action>()
+
+    /** Eklentinin kendi arayüzü (popup) isteği geldiğinde çağrılır. */
+    private val actionDelegate = object : WebExtension.ActionDelegate {
+        override fun onBrowserAction(
+            extension: WebExtension,
+            session: org.mozilla.geckoview.GeckoSession?,
+            action: WebExtension.Action
+        ) {
+            if (session == null) actions[extension.id] = action
+        }
+
+        override fun onPageAction(
+            extension: WebExtension,
+            session: org.mozilla.geckoview.GeckoSession?,
+            action: WebExtension.Action
+        ) {
+            if (session == null && !actions.containsKey(extension.id)) {
+                actions[extension.id] = action
+            }
+        }
+
+        override fun onTogglePopup(
+            extension: WebExtension,
+            action: WebExtension.Action
+        ): GeckoResult<org.mozilla.geckoview.GeckoSession>? {
+            val session = org.mozilla.geckoview.GeckoSession()
+            runCatching { session.open(runtimeProvider()) }.onFailure {
+                log("Popup oturumu açılamadı: ${it.message}")
+                return null
+            }
+            update {
+                it.copy(
+                    activePopup = ActivePopup(
+                        extension.metaData?.name ?: extension.id ?: "Eklenti",
+                        session
+                    )
+                )
+            }
+            return GeckoResult.fromValue(session)
+        }
+
+        override fun onOpenPopup(
+            extension: WebExtension,
+            action: WebExtension.Action
+        ): GeckoResult<org.mozilla.geckoview.GeckoSession>? = onTogglePopup(extension, action)
+    }
+
+    /** Eklentinin kendi arayüzünü açar (popup varsa popup, yoksa ayarlar sayfası). */
+    fun openExtensionUi(addon: InstalledAddon, openUrl: (String) -> Unit) {
+        val action = actions[addon.id]
+        if (action != null) {
+            log("Eklenti arayüzü açılıyor: ${addon.name}")
+            runCatching { action.click() }.onFailure { log("Eklenti arayüzü açılamadı: ${it.message}") }
+            return
+        }
+        val optionsUrl = addon.ref.metaData?.optionsPageUrl
+        if (!optionsUrl.isNullOrBlank()) {
+            log("Eklenti ayarları açılıyor: ${addon.name} → $optionsUrl")
+            openUrl(optionsUrl)
+        } else {
+            log("Bu eklentinin kendi arayüzü yok: ${addon.name}")
+        }
+    }
+
+    fun dismissPopup() {
+        val popup = _state.value.activePopup ?: return
+        runCatching { if (popup.session.isOpen) popup.session.close() }
+        update { it.copy(activePopup = null) }
+    }
 
     init {
         // AMO'daki "Yükle" akışı PromptDelegate olmadan reddedilir;
@@ -225,6 +302,16 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                 { ext ->
                     installingUrls.remove(trimmed)
                     log("Kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}")
+                    // Kurulum bitince eklenti otomatik etkinleşsin.
+                    ext?.let { installed ->
+                        runCatching {
+                            controller().enable(installed, WebExtensionController.EnableSource.USER)
+                                .accept(
+                                    { log("Otomatik etkinleştirildi: ${installed.metaData?.name ?: installed.id}") },
+                                    { e -> log("Otomatik etkinleştirme hatası: ${e?.message ?: "bilinmeyen hata"}") }
+                                )
+                        }.onFailure { log("Otomatik etkinleştirme çağrılamadı: ${it.message}") }
+                    }
                     update {
                         it.copy(
                             busy = false,
@@ -262,7 +349,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         runCatching {
             controller().list().accept(
                 { list ->
-                    val mapped = list?.map { ext ->
+                    val mapped = (list ?: emptyList()).map { ext ->
+                        runCatching { ext.setActionDelegate(actionDelegate) }
                         InstalledAddon(
                             id = ext.id ?: "",
                             name = ext.metaData?.name ?: ext.id ?: "",
@@ -271,7 +359,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                             isBuiltIn = ext.isBuiltIn,
                             ref = ext
                         )
-                    } ?: emptyList()
+                    }
                     update { it.copy(installed = mapped) }
                     log("Kurulu eklenti sayısı: ${mapped.size}")
                 },
