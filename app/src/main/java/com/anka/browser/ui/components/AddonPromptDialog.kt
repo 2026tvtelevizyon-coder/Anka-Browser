@@ -46,9 +46,6 @@ fun AddonPromptDialogs(vm: BrowserViewModel) {
                     if (prompt.origins.isNotEmpty()) {
                         PermissionSection("Erişilecek siteler:", prompt.origins)
                     }
-                    if (prompt.dataCollection.isNotEmpty()) {
-                        PermissionSection("Toplanacak veriler:", prompt.dataCollection)
-                    }
                     Text(
                         "Bu eklentiyi ekleyerek izinleri kabul etmiş olursunuz.",
                         style = MaterialTheme.typography.bodySmall,
@@ -80,9 +77,6 @@ fun AddonPromptDialogs(vm: BrowserViewModel) {
                     }
                     if (prompt.newOrigins.isNotEmpty()) {
                         PermissionSection("Yeni siteler:", prompt.newOrigins)
-                    }
-                    if (prompt.newDataCollection.isNotEmpty()) {
-                        PermissionSection("Yeni veri toplama:", prompt.newDataCollection)
                     }
                     Text(
                         "Güncelleme, yukarıdaki yeni izinleri isteyebilir.",

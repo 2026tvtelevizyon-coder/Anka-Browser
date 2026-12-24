@@ -45,7 +45,6 @@ data class PendingInstallPrompt(
     val description: String,
     val permissions: List<String>,
     val origins: List<String>,
-    val dataCollection: List<String>,
     val result: GeckoResult<WebExtension.PermissionPromptResponse>
 )
 
@@ -55,7 +54,6 @@ data class PendingUpdatePrompt(
     val version: String,
     val newPermissions: List<String>,
     val newOrigins: List<String>,
-    val newDataCollection: List<String>,
     val result: GeckoResult<AllowOrDeny>
 )
 
@@ -110,8 +108,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             override fun onInstallPromptRequest(
                 extension: WebExtension,
                 permissions: Array<String>,
-                origins: Array<String>,
-                dataCollectionPermissions: Array<String>
+                origins: Array<String>
             ): GeckoResult<WebExtension.PermissionPromptResponse>? {
                 val meta = extension.metaData
                 val name = meta?.name ?: extension.id ?: "Eklenti"
@@ -119,7 +116,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                 if (_state.value.pendingInstall != null) {
                     // Zaten bir onay ekranı açık; ikincisi reddedilir.
                     return GeckoResult.fromValue(
-                        WebExtension.PermissionPromptResponse(false, false, false)
+                        WebExtension.PermissionPromptResponse(false, false)
                     )
                 }
                 val result = GeckoResult<WebExtension.PermissionPromptResponse>()
@@ -131,7 +128,6 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                             description = meta?.description ?: "",
                             permissions = permissions.toList(),
                             origins = origins.toList(),
-                            dataCollection = dataCollectionPermissions.toList(),
                             result = result
                         ),
                         statusText = "Eklenti kurulum onayı bekleniyor: $name"
@@ -141,10 +137,10 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             }
 
             override fun onUpdatePrompt(
+                currentlyInstalled: WebExtension,
                 updatedExtension: WebExtension,
                 newPermissions: Array<String>,
-                newOrigins: Array<String>,
-                newDataCollectionPermissions: Array<String>
+                newOrigins: Array<String>
             ): GeckoResult<AllowOrDeny>? {
                 val meta = updatedExtension.metaData
                 val name = meta?.name ?: updatedExtension.id ?: "Eklenti"
@@ -160,7 +156,6 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                             version = meta?.version ?: "",
                             newPermissions = newPermissions.toList(),
                             newOrigins = newOrigins.toList(),
-                            newDataCollection = newDataCollectionPermissions.toList(),
                             result = result
                         ),
                         statusText = "Eklenti güncelleme onayı bekleniyor: $name"
@@ -172,8 +167,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             override fun onOptionalPrompt(
                 extension: WebExtension,
                 permissions: Array<String>,
-                origins: Array<String>,
-                dataCollectionPermissions: Array<String>
+                origins: Array<String>
             ): GeckoResult<AllowOrDeny>? {
                 log("İsteğe bağlı izin otomatik onaylandı: ${extension.metaData?.name ?: extension.id} — ${permissions.joinToString(", ")}")
                 return GeckoResult.fromValue(AllowOrDeny.ALLOW)
@@ -188,7 +182,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         update { it.copy(pendingInstall = null, statusText = if (accept) "Eklenti ekleniyor: ${prompt.name}" else "Kurulum reddedildi: ${prompt.name}") }
         runCatching {
             prompt.result.complete(
-                WebExtension.PermissionPromptResponse(accept, accept, accept)
+                WebExtension.PermissionPromptResponse(accept, accept)
             )
         }.onFailure { log("Onay sonucu tamamlanamadı: ${it.message}") }
         if (accept) {
