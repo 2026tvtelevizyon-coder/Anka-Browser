@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.anka.browser.data.Page
 import com.anka.browser.state.BrowserViewModel
+import com.anka.browser.ui.components.AddonPromptDialogs
 import com.anka.browser.ui.components.LetterAvatar
 import com.anka.browser.ui.components.domainOf
 import org.mozilla.geckoview.GeckoView
@@ -25,6 +26,10 @@ import org.mozilla.geckoview.GeckoView
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserScreen(vm: BrowserViewModel) {
+    // Hiç sekme kalmadıysa Anka ana sayfasına dön.
+    LaunchedEffect(vm.tabs.isEmpty()) {
+        if (vm.tabs.isEmpty()) vm.page = Page.NewTab
+    }
     val tab = vm.activeTab ?: return
     val state = vm.activeState
     var omniboxText by remember(tab.id) { mutableStateOf(tab.url) }
@@ -36,6 +41,38 @@ fun BrowserScreen(vm: BrowserViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // ---- Sekmeler en üstte ----
+        if (!chromeHidden) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                vm.tabs.forEach { t ->
+                    val selected = t.id == vm.activeTabId
+                    InputChip(
+                        selected = selected,
+                        onClick = { vm.switchTab(t.id) },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (t.isIncognito) Icon(Icons.Filled.VisibilityOff, null, modifier = Modifier.size(14.dp))
+                                else LetterAvatar(t.title.ifBlank { t.url }, 18, false)
+                                Spacer(Modifier.width(4.dp))
+                                Text(t.title.ifBlank { domainOf(t.url) }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        },
+                        trailingIcon = {
+                            IconButton(modifier = Modifier.size(16.dp), onClick = { vm.closeTab(t.id) }) {
+                                Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    )
+                }
+                IconButton(onClick = { vm.newTab() }) { Icon(Icons.Filled.Add, "Yeni sekme") }
+            }
+        }
+
         // ---- Üst araç çubuğu + adres çubuğu (web alanı için yer açar) ----
         if (!chromeHidden) {
             Row(
@@ -131,38 +168,8 @@ fun BrowserScreen(vm: BrowserViewModel) {
             }
         }
 
-        // ---- Alt alanlar (sadece birden fazla sekme / yer imi / bul varsa) ----
+        // ---- Alt alanlar (yer imi / bul varsa) ----
         if (!chromeHidden) {
-            if (vm.tabs.size > 1) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    vm.tabs.forEach { t ->
-                        val selected = t.id == vm.activeTabId
-                        InputChip(
-                            selected = selected,
-                            onClick = { vm.switchTab(t.id) },
-                            label = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (t.isIncognito) Icon(Icons.Filled.VisibilityOff, null, modifier = Modifier.size(14.dp))
-                                    else LetterAvatar(t.title.ifBlank { t.url }, 18, false)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(t.title.ifBlank { domainOf(t.url) }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                                }
-                            },
-                            trailingIcon = {
-                                IconButton(modifier = Modifier.size(16.dp), onClick = { vm.closeTab(t.id) }) {
-                                    Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        )
-                    }
-                    IconButton(onClick = { vm.newTab() }) { Icon(Icons.Filled.Add, "Yeni sekme") }
-                }
-            }
-
             // ---- Yer imleri çubuğu ----
             if (vm.settings.showBookmarksBar && vm.bookmarks.isNotEmpty() && !tab.url.startsWith("anka://")) {
                 Row(
@@ -232,6 +239,9 @@ fun BrowserScreen(vm: BrowserViewModel) {
             }
         }
     }
+
+    // AMO'dan "Yükle"ye basınca çıkan kurulum onay ekranı
+    AddonPromptDialogs(vm)
 }
 
 @Composable

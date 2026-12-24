@@ -104,9 +104,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val tab = tabs.firstOrNull { it.id == id } ?: return
         controller.closeTab(tab)
         tabs = tabs.filterNot { it.id == id }.toMutableList()
-        if (activeTabId == id) {
-            activeTabId = tabs.firstOrNull()?.id ?: ""
-            if (tabs.isEmpty()) newTab()
+        if (tabs.isEmpty()) {
+            // Hiç sekme kalmadıysa Anka ana sayfasına (yeni sekme) dön.
+            newTab()
+        } else if (activeTabId == id) {
+            val next = tabs.first()
+            activeTabId = next.id
+            page = if (next.url.startsWith("anka://")) Page.NewTab else Page.Browser
         }
         persistTabs()
     }

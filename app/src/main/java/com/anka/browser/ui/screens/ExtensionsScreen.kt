@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.anka.browser.data.AnkaStore
 import com.anka.browser.data.ExtensionItem
 import com.anka.browser.state.BrowserViewModel
+import com.anka.browser.ui.components.AddonPromptDialogs
 import com.anka.browser.ui.components.PhoenixHeader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,12 +47,24 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "addons.mozilla.org'tan eklenti arayın ve tek dokunuşla kurun. " +
+                            "Eklenti kurmak için Firefox'un kendi mağazasını açın: eklentiyi seçin, " +
+                                "\"Yükle\"ye basın, çıkan onay ekranında \"Ekle\" deyin. " +
                                 "Kurulum, GeckoView tarafından imzası doğrulanarak yapılır.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = { vm.navigate("https://addons.mozilla.org/tr/firefox/") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.Store, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("addons.mozilla.org'ta Eklenti Kur")
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("veya hızlı arama:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = amoQuery,
@@ -67,9 +80,6 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
                             ) { Text(if (addons.searching) "Aranıyor..." else "Ara") }
                         }
                         Row(modifier = Modifier.padding(top = 8.dp)) {
-                            TextButton(onClick = { vm.navigate("https://addons.mozilla.org/tr/firefox/") }) {
-                                Text("Mağazayı Tarayıcıda Aç")
-                            }
                             TextButton(onClick = { vm.addonManager.refreshInstalled() }) {
                                 Text("Kuruluları Yenile")
                             }
@@ -234,4 +244,7 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
             dismissButton = { TextButton(onClick = { editing = null; showAdd = false }) { Text("Kapat") } }
         )
     }
+
+    // AMO'dan "Yükle"ye basınca çıkan kurulum onay ekranı
+    AddonPromptDialogs(vm)
 }

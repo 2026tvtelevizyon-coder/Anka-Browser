@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
@@ -36,13 +38,36 @@ data class InstalledAddon(
     val ref: WebExtension
 )
 
+/** AMO'dan "Yükle"ye basınca gelen bekleyen kurulum onayı. */
+data class PendingInstallPrompt(
+    val name: String,
+    val version: String,
+    val description: String,
+    val permissions: List<String>,
+    val origins: List<String>,
+    val dataCollection: List<String>,
+    val result: GeckoResult<WebExtension.PermissionPromptResponse>
+)
+
+/** Kurulu eklentinin yeni sürümü için bekleyen güncelleme onayı. */
+data class PendingUpdatePrompt(
+    val name: String,
+    val version: String,
+    val newPermissions: List<String>,
+    val newOrigins: List<String>,
+    val newDataCollection: List<String>,
+    val result: GeckoResult<AllowOrDeny>
+)
+
 data class AddonUiState(
     val installed: List<InstalledAddon> = emptyList(),
     val searchResults: List<AmoResult> = emptyList(),
     val searching: Boolean = false,
     val busy: Boolean = false,
     val statusText: String = "Eklentiler hazır.",
-    val logLines: List<String> = emptyList()
+    val logLines: List<String> = emptyList(),
+    val pendingInstall: PendingInstallPrompt? = null,
+    val pendingUpdate: PendingUpdatePrompt? = null
 )
 
 /**
@@ -55,6 +80,14 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val _state = MutableStateFlow(AddonUiState())
     val state: StateFlow<AddonUiState> get() = _state
+    private var promptDelegateSet = false
+
+    init {
+        // AMO'daki "Yükle" akışı PromptDelegate olmadan reddedilir;
+        // bu yüzden yöneticisi uygulama açılışında kurulur.
+        runCatching { ensurePromptDelegate() }
+    }
+
     private fun update(block: (AddonUiState) -> AddonUiState) {
         _state.value = block(_state.value)
     }
@@ -64,9 +97,119 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         update { it.copy(logLines = (it.logLines + "[$stamp] $line").takeLast(200)) }
     }
 
-    private fun controller(): WebExtensionController = runtimeProvider().webExtensionController
+    private fun controller(): WebExtensionController {
+        val ctrl = runtimeProvider().webExtensionController
+        if (!promptDelegateSet) ensurePromptDelegate(ctrl)
+        return ctrl
+    }
 
-    /** Kurulu WebExtension'ları listeler. (PromptDelegate set edilmez: kurulum varsayılan onaylanır.) */
+    /** AMO kurulum onayları için PromptDelegate'i bir kez kurar. */
+    private fun ensurePromptDelegate(ctrl: WebExtensionController = runtimeProvider().webExtensionController) {
+        if (promptDelegateSet) return
+        ctrl.setPromptDelegate(object : WebExtensionController.PromptDelegate {
+            override fun onInstallPromptRequest(
+                extension: WebExtension,
+                permissions: Array<String>,
+                origins: Array<String>,
+                dataCollectionPermissions: Array<String>
+            ): GeckoResult<WebExtension.PermissionPromptResponse>? {
+                val meta = extension.metaData
+                val name = meta?.name ?: extension.id ?: "Eklenti"
+                log("Kurulum onayı bekleniyor: $name v${meta?.version ?: "?"}")
+                if (_state.value.pendingInstall != null) {
+                    // Zaten bir onay ekranı açık; ikincisi reddedilir.
+                    return GeckoResult.fromValue(
+                        WebExtension.PermissionPromptResponse(false, false, false)
+                    )
+                }
+                val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+                update {
+                    it.copy(
+                        pendingInstall = PendingInstallPrompt(
+                            name = name,
+                            version = meta?.version ?: "",
+                            description = meta?.description ?: "",
+                            permissions = permissions.toList(),
+                            origins = origins.toList(),
+                            dataCollection = dataCollectionPermissions.toList(),
+                            result = result
+                        ),
+                        statusText = "Eklenti kurulum onayı bekleniyor: $name"
+                    )
+                }
+                return result
+            }
+
+            override fun onUpdatePrompt(
+                updatedExtension: WebExtension,
+                newPermissions: Array<String>,
+                newOrigins: Array<String>,
+                newDataCollectionPermissions: Array<String>
+            ): GeckoResult<AllowOrDeny>? {
+                val meta = updatedExtension.metaData
+                val name = meta?.name ?: updatedExtension.id ?: "Eklenti"
+                log("Güncelleme onayı bekleniyor: $name v${meta?.version ?: "?"}")
+                if (_state.value.pendingUpdate != null) {
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                val result = GeckoResult<AllowOrDeny>()
+                update {
+                    it.copy(
+                        pendingUpdate = PendingUpdatePrompt(
+                            name = name,
+                            version = meta?.version ?: "",
+                            newPermissions = newPermissions.toList(),
+                            newOrigins = newOrigins.toList(),
+                            newDataCollection = newDataCollectionPermissions.toList(),
+                            result = result
+                        ),
+                        statusText = "Eklenti güncelleme onayı bekleniyor: $name"
+                    )
+                }
+                return result
+            }
+
+            override fun onOptionalPrompt(
+                extension: WebExtension,
+                permissions: Array<String>,
+                origins: Array<String>,
+                dataCollectionPermissions: Array<String>
+            ): GeckoResult<AllowOrDeny>? {
+                log("İsteğe bağlı izin otomatik onaylandı: ${extension.metaData?.name ?: extension.id} — ${permissions.joinToString(", ")}")
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
+        })
+        promptDelegateSet = true
+    }
+
+    /** Kullanıcı onay ekranında "Ekle" (kabul) veya "İptal" (reddet) dedi. */
+    fun resolveInstallPrompt(accept: Boolean) {
+        val prompt = _state.value.pendingInstall ?: return
+        update { it.copy(pendingInstall = null, statusText = if (accept) "Eklenti ekleniyor: ${prompt.name}" else "Kurulum reddedildi: ${prompt.name}") }
+        runCatching {
+            prompt.result.complete(
+                WebExtension.PermissionPromptResponse(accept, accept, accept)
+            )
+        }.onFailure { log("Onay sonucu tamamlanamadı: ${it.message}") }
+        if (accept) {
+            // Kurulum tamamlanınca listeyi tazele
+            scope.launch {
+                kotlinx.coroutines.delay(1500)
+                refreshInstalled()
+            }
+        }
+    }
+
+    /** Kullanıcı güncelleme onayı verdi mi? */
+    fun resolveUpdatePrompt(allow: Boolean) {
+        val prompt = _state.value.pendingUpdate ?: return
+        update { it.copy(pendingUpdate = null) }
+        runCatching {
+            prompt.result.complete(if (allow) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
+        }.onFailure { log("Güncelleme sonucu tamamlanamadı: ${it.message}") }
+    }
+
+    /** Kurulu WebExtension'ları listeler. */
     fun refreshInstalled() {
         runCatching {
             controller().list().accept(

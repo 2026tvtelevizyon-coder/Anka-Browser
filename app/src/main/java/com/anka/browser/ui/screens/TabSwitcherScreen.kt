@@ -10,11 +10,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.anka.browser.data.Page
 import com.anka.browser.state.BrowserViewModel
 import com.anka.browser.ui.components.LetterAvatar
 import com.anka.browser.ui.components.PhoenixHeader
@@ -22,6 +24,10 @@ import com.anka.browser.ui.components.domainOf
 
 @Composable
 fun TabSwitcherScreen(vm: BrowserViewModel) {
+    // Hiç sekme kalmadıysa Anka ana sayfasına dön.
+    LaunchedEffect(vm.tabs.isEmpty()) {
+        if (vm.tabs.isEmpty()) vm.page = Page.NewTab
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         PhoenixHeader("Sekmeler", "${vm.tabs.size} açık sekme · ${vm.tabs.count { it.isIncognito }} gizli")
         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
