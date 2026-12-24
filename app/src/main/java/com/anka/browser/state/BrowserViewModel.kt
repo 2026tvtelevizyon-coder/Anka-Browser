@@ -49,7 +49,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         context = context,
         listener = this,
         settingsProvider = { settings },
-        promptDelegateProvider = { addonManager.promptDelegate }
+        promptDelegateProvider = { addonManager.promptDelegate },
+        amoInstallHandler = { url -> addonManager.installFromAmoFileUrl(url) }
     )
     val browserController: BrowserController get() = controller
 

@@ -65,6 +65,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     private val _state = MutableStateFlow(AddonUiState())
     val state: StateFlow<AddonUiState> get() = _state
     private var promptDelegateSet = false
+    private val installingUrls = mutableSetOf<String>()
 
     init {
         // AMO'daki "Yükle" akışı PromptDelegate olmadan reddedilir;
@@ -203,6 +204,57 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         runCatching {
             prompt.result.complete(if (allow) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
         }.onFailure { log("Güncelleme sonucu tamamlanamadı: ${it.message}") }
+    }
+
+    /**
+     * AMO sitesindeki "Firefox'a ekle" düğmesinden gelen XPI URL'sini kurar.
+     * Kurulum, PromptDelegate üzerinden onay ekranını gösterir; kullanıcı
+     * "Ekle" dediyse GeckoView XPI'yi indirip imzası doğrulayarak kurar.
+     */
+    fun installFromAmoFileUrl(url: String) {
+        val trimmed = url.trim()
+        if (trimmed.isBlank()) return
+        if (_state.value.pendingInstall != null || !installingUrls.add(trimmed)) {
+            log("Kurulum zaten sürüyor, atlandı: $trimmed")
+            return
+        }
+        update { it.copy(busy = true, statusText = "Eklenti kurulum onayı bekleniyor...") }
+        log("AMO kurulumu başlatıldı: $trimmed")
+        runCatching {
+            controller().install(trimmed).accept(
+                { ext ->
+                    installingUrls.remove(trimmed)
+                    log("Kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}")
+                    update {
+                        it.copy(
+                            busy = false,
+                            statusText = "Eklenti kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}"
+                        )
+                    }
+                    refreshInstalled()
+                },
+                { e ->
+                    installingUrls.remove(trimmed)
+                    log("Kurulum hatası: ${e?.message ?: "bilinmeyen hata"}")
+                    update {
+                        it.copy(
+                            busy = false,
+                            statusText = "Kurulum başarısız: ${e?.message ?: "bilinmeyen hata"}"
+                        )
+                    }
+                }
+            )
+        }.onFailure { e ->
+            installingUrls.remove(trimmed)
+            log("install çağrılamadı: ${e.message}")
+            update { it.copy(busy = false, statusText = "Kurulum başlatılamadı: ${e.message}") }
+        }
+        // Yedek: accept geri çağırımı gelmezse kilidi aç (onay beklerken de
+        // aynı URL tekrar gelirse dedupe zaten pendingInstall ile çalışır).
+        scope.launch {
+            delay(30_000)
+            installingUrls.remove(trimmed)
+        }
     }
 
     /** Kurulu WebExtension'ları listeler. */

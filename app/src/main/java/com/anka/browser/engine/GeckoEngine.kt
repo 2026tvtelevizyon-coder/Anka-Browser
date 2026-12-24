@@ -49,7 +49,8 @@ class TabEngine(
     private val runtime: GeckoRuntime,
     private val listener: EngineListener,
     val state: TabState,
-    private val settingsProvider: () -> AppSettings
+    private val settingsProvider: () -> AppSettings,
+    private val amoInstallHandler: (String) -> Unit = {}
 ) {
     // GeckoView 138: ayarlar yalnızca kurucuya verilir (session.settings salt okunur).
     val session: GeckoSession = GeckoSession(buildSettings(settingsProvider()))
@@ -95,6 +96,13 @@ class TabEngine(
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny> {
                 val uri = request.uri ?: return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                // AMO'daki "Firefox'a ekle" düğmesi bir XPI indirme başlatır;
+                // GeckoView'da indirme embedder'ın işi. Yüklemeyi durdurup
+                // WebExtensionController.install() ile onay ekranından geçir.
+                if (isAmoFileUrl(uri)) {
+                    amoInstallHandler(uri)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 if (uri.startsWith("anka://")) {
                     listener.onInternalNavigation(uri)
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
@@ -158,6 +166,13 @@ class TabEngine(
         if (view.session !== session) {
             view.setSession(session)
         }
+    }
+
+    /** addons.mozilla.org'un dosya uç noktası mı? (örn. .../firefox/downloads/file/123/name.xpi) */
+    private fun isAmoFileUrl(uri: String): Boolean {
+        val host = runCatching { java.net.URI(uri).host }.getOrNull() ?: return false
+        if (!host.equals("addons.mozilla.org", ignoreCase = true)) return false
+        return uri.contains("/downloads/file/") || uri.lowercase().endsWith(".xpi")
     }
 
     fun open() {
@@ -259,7 +274,8 @@ class BrowserController(
     private val context: Context,
     private val listener: EngineListener,
     private val settingsProvider: () -> AppSettings,
-    private val promptDelegateProvider: () -> org.mozilla.geckoview.WebExtensionController.PromptDelegate? = { null }
+    private val promptDelegateProvider: () -> org.mozilla.geckoview.WebExtensionController.PromptDelegate? = { null },
+    private val amoInstallHandler: (String) -> Unit = {}
 ) {
     private val runtime: GeckoRuntime by lazy {
         GeckoRuntime.create(
@@ -275,7 +291,7 @@ class BrowserController(
 
     fun engineFor(tab: com.anka.browser.data.TabData): TabEngine {
         return engines.getOrPut(tab.id) {
-            TabEngine(context, runtime, listener, TabState(tab), settingsProvider)
+            TabEngine(context, runtime, listener, TabState(tab), settingsProvider, amoInstallHandler)
         }
     }
 
