@@ -231,7 +231,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
                     addonsState.installed.forEach { ext ->
                         MenuItem(Icons.Filled.Extension, ext.name) {
                             showMenu = false
-                            vm.addonManager.openExtensionUi(ext) { url -> vm.newTab(url) }
+                            vm.addonManager.openExtensionUi(ext) { url -> vm.newTab(url = url) }
                         }
                     }
                 }
