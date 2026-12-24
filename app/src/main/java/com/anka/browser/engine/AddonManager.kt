@@ -85,8 +85,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                     log("Kurulu eklenti sayısı: ${mapped.size}")
                 },
                 { e ->
-                    log("Liste hatası: ${e.message}")
-                    update { it.copy(statusText = "Kurulu eklentiler alınamadı: ${e.message}") }
+                    log("Liste hatası: ${e?.message ?: "bilinmeyen hata"}")
+                    update { it.copy(statusText = "Kurulu eklentiler alınamadı: ${e?.message ?: "bilinmeyen hata"}") }
                 }
             )
         }.onFailure { e -> log("listInstalled çağrılamadı: ${e.message}") }
@@ -106,8 +106,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                     refreshInstalled()
                 },
                 { e ->
-                    log("Kurulum hatası: ${e.message}")
-                    update { it.copy(busy = false, statusText = "Kurulum başarısız: ${e.message}") }
+                    log("Kurulum hatası: ${e?.message ?: "bilinmeyen hata"}")
+                    update { it.copy(busy = false, statusText = "Kurulum başarısız: ${e?.message ?: "bilinmeyen hata"}") }
                 }
             )
         }.onFailure { e ->
@@ -123,7 +123,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         runCatching {
             controller().uninstall(addon.ref).accept(
                 { log("Kaldırıldı: ${addon.name}"); refreshInstalled() },
-                { e -> log("Kaldırma hatası: ${e.message}") }
+                { e -> log("Kaldırma hatası: ${e?.message ?: "bilinmeyen hata"}") }
             )
         }.onFailure { e -> log("uninstall çağrılamadı: ${e.message}") }
         update { it.copy(busy = false) }
@@ -132,10 +132,10 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     fun setEnabled(addon: InstalledAddon, enabled: Boolean) {
         update { it.copy(busy = true) }
         runCatching {
-            val result = if (enabled) controller().enable(addon.ref) else controller().disable(addon.ref)
+            val result = if (enabled) controller().enable(addon.ref, WebExtensionController.EnableSource.USER) else controller().disable(addon.ref, WebExtensionController.EnableSource.USER)
             result.accept(
                 { log("${if (enabled) "Etkinleştirildi" else "Devre dışı"}: ${addon.name}"); refreshInstalled() },
-                { e -> log("Durum değiştirme hatası: ${e.message}") }
+                { e -> log("Durum değiştirme hatası: ${e?.message ?: "bilinmeyen hata"}") }
             )
         }.onFailure { e -> log("enable/disable çağrılamadı: ${e.message}") }
         update { it.copy(busy = false) }
