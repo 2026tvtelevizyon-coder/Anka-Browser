@@ -19,7 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.anka.browser.data.AnkaStore
 import com.anka.browser.data.FridaScript
+import com.anka.browser.data.Page
 import com.anka.browser.frida.FridaManager
 import com.anka.browser.frida.FridaScripts
 import com.anka.browser.frida.ProcInfo
@@ -33,6 +35,50 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FridaScreen(vm: BrowserViewModel) {
+    // İlk kullanım: sorumluluk reddi beyanı kabul edilmeden laboratuvar açılmaz.
+    var showDisclaimer by remember { mutableStateOf(!AnkaStore.isFridaDisclaimerAccepted()) }
+    if (showDisclaimer) {
+        AlertDialog(
+            onDismissRequest = { /* Kabul edilmeden kapatılamaz */ },
+            title = { Text("Frida Lab — Sorumluluk Reddi Beyanı") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Bu laboratuvar, cihazınızda çalışan Frida araçlarını (frida-server ve frida-gadget) yönetir. " +
+                            "Frida; çalışan uygulamalara bağlanarak bellek, Java sınıfı ve çağrı akışlarını izleyebilir.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Frida'yı yalnızca kendi cihazınızda ve kendi uygulamalarınızda veya açık izniniz olan " +
+                            "uygulamalarda, güvenlik araştırması / hata ayıklama amacıyla kullanmalısınız.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Yetkisiz erişim, başkalarının cihazlarını/uygulamalarını izleme, DRM ve koruma önlemlerini " +
+                            "aşma, oyun/uygulama hileleri ve kullanım koşullarını ihlal eden her türlü kullanım yasaktır. " +
+                            "Bu özellikler, yasa ve platform kurallarına aykırı kullanımlarda hukuki sorumluluk doğurur.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Anka Browser, bu araçların kötüye kullanımından sorumlu değildir. Devam ederek yukarıdakileri kabul etmiş olursunuz.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    AnkaStore.setFridaDisclaimerAccepted()
+                    showDisclaimer = false
+                }) { Text("Kabul Ediyorum") }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.page = Page.NewTab }) { Text("Vazgeç") }
+            }
+        )
+        return
+    }
+
     val context = LocalContext.current
     val state by FridaManager.state.collectAsState()
     var processes by remember { mutableStateOf<List<ProcInfo>>(emptyList()) }
@@ -98,6 +144,27 @@ fun FridaScreen(vm: BrowserViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+
+            item {
+                OutlinedCard {
+                    Text("Nasıl Kullanılır?", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "1) Frida'yı Kur: APK'daki gömülü asetler çıkarıldıysa gerekmez; yoksa 'Frida'yı Kur' ile indirir.\n" +
+                            "2) Mod seç: Root'lu cihazda 'Sunucuyu Başlat' (frida-server, 127.0.0.1:27042). " +
+                            "Root'suzsa 'Gadget'ı Kendi Sürece Yükle' — yalnızca Anka'nın kendi sürecine etki eder.\n" +
+                            "3) Bağlan: Masaüstünde frida-tools kurulu olmalı. Sunucu modunda:\n" +
+                            "     frida -U -p <PID> -l script.js\n" +
+                            "   Gadget modunda:\n" +
+                            "     frida -H 127.0.0.1:27042 -p <PID> -l script.js\n" +
+                            "4) Script: 'Script Kütüphanesi'nden bir örnek seçin, 'Dosyaya Kaydet' ile kaydedin, " +
+                            "komutu kopyalayıp masaüstünde çalıştırın. 'Çalışan Süreçler' listesinden PID'i bulun.\n" +
+                            "Not: Bu ekran yalnızca Frida'yı yönetir; script'ler masaüstü frida istemcisiyle çalışır. " +
+                            "Sadece kendi cihazınızda / izni olan uygulamalarda kullanın.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }

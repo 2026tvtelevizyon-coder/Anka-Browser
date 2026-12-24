@@ -175,6 +175,10 @@ object AnkaStore {
         putString("extensions", arr.toString())
     }
 
+    // ---------- Frida sorumluluk reddi ----------
+    fun isFridaDisclaimerAccepted(): Boolean = sp().getBoolean("frida_disclaimer_accepted", false)
+    fun setFridaDisclaimerAccepted() = sp().edit().putBoolean("frida_disclaimer_accepted", true).apply()
+
     fun newId(prefix: String = "id") = "$prefix-${UUID.randomUUID().toString().take(8)}"
 
     fun clearBrowsingData() {

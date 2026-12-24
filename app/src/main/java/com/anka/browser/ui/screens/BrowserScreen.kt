@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,76 +29,69 @@ fun BrowserScreen(vm: BrowserViewModel) {
     val state = vm.activeState
     var omniboxText by remember(tab.id) { mutableStateOf(tab.url) }
     var showMenu by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    var chromeHidden by remember { mutableStateOf(false) }
 
     LaunchedEffect(state?.url) {
         omniboxText = state?.url ?: tab.url
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // ---- Üst araç çubuğu ----
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { vm.goBack() }, enabled = state?.canGoBack == true) {
-                Icon(Icons.Filled.ArrowBack, "Geri")
-            }
-            IconButton(onClick = { vm.goForward() }, enabled = state?.canGoForward == true) {
-                Icon(Icons.Filled.ArrowForward, "İleri")
-            }
-            IconButton(onClick = { if (state?.isLoading == true) vm.stopLoading() else vm.reload() }) {
-                Icon(if (state?.isLoading == true) Icons.Filled.Close else Icons.Filled.Refresh, "Yenile / Durdur")
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "${vm.tabs.size} sekme",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            IconButton(onClick = { vm.page = Page.Tabs }) { Icon(Icons.Filled.Tab, "Sekmeler") }
-            IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, "Menü") }
-        }
-
-        // ---- Sekme şeridi ----
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            vm.tabs.forEach { t ->
-                val selected = t.id == vm.activeTabId
-                InputChip(
-                    selected = selected,
-                    onClick = { vm.switchTab(t.id) },
-                    label = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (t.isIncognito) Icon(Icons.Filled.VisibilityOff, null, modifier = Modifier.size(14.dp))
-                            else LetterAvatar(t.title.ifBlank { t.url }, 18, false)
-                            Spacer(Modifier.width(4.dp))
-                            Text(t.title.ifBlank { domainOf(t.url) }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                        }
+        // ---- Üst araç çubuğu + adres çubuğu (web alanı için yer açar) ----
+        if (!chromeHidden) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { vm.goBack() }, enabled = state?.canGoBack == true) {
+                    Icon(Icons.Filled.ArrowBack, "Geri")
+                }
+                IconButton(onClick = { vm.goForward() }, enabled = state?.canGoForward == true) {
+                    Icon(Icons.Filled.ArrowForward, "İleri")
+                }
+                IconButton(onClick = { if (state?.isLoading == true) vm.stopLoading() else vm.reload() }) {
+                    Icon(if (state?.isLoading == true) Icons.Filled.Close else Icons.Filled.Refresh, "Yenile / Durdur")
+                }
+                OutlinedTextField(
+                    value = omniboxText,
+                    onValueChange = { omniboxText = it },
+                    placeholder = { Text("${com.anka.browser.data.SearchEngines.name(vm.settings.searchEngine)} ile ara veya URL yaz") },
+                    singleLine = true,
+                    leadingIcon = {
+                        if (tab.isIncognito) Icon(Icons.Filled.VisibilityOff, "Gizli sekme")
+                        else if (state?.isSecure == true) Icon(Icons.Filled.Lock, "Güvenli")
+                        else Icon(Icons.Filled.Search, "Ara")
                     },
                     trailingIcon = {
-                        IconButton(modifier = Modifier.size(16.dp), onClick = { vm.closeTab(t.id) }) {
-                            Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(14.dp))
+                        if (omniboxText.isNotBlank()) IconButton(onClick = { omniboxText = "" }) {
+                            Icon(Icons.Filled.Clear, "Temizle")
                         }
-                    }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { vm.navigate(omniboxText) }),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = vm::toggleBookmark) {
+                    Icon(
+                        if (vm.isBookmarked(tab.url)) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        "Yer imi ekle",
+                        tint = if (vm.isBookmarked(tab.url)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, "Menü") }
+            }
+
+            // ---- İlerleme çubuğu ----
+            if (state?.isLoading == true && (state?.progress ?: 0) in 1..99) {
+                LinearProgressIndicator(
+                    progress = { (state?.progress ?: 0) / 100f },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            IconButton(onClick = { vm.newTab() }) { Icon(Icons.Filled.Add, "Yeni sekme") }
         }
 
-        // ---- İlerleme çubuğu ----
-        if (state?.isLoading == true && (state?.progress ?: 0) in 1..99) {
-            LinearProgressIndicator(
-                progress = { (state?.progress ?: 0) / 100f },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        // ---- GeckoView (Firefox motoru) ----
-        Box(modifier = Modifier.weight(1f)) {
+        // ---- GeckoView (Firefox motoru) — kalan tüm alanı doldurur ----
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (tab.url.startsWith("anka://")) {
                 when {
                     tab.url.contains("settings") -> SettingsScreen(vm)
@@ -130,80 +122,81 @@ fun BrowserScreen(vm: BrowserViewModel) {
                     }
                 }
             }
+            // Tam ekran modunda arayüzü geri getiren yüzen düğme
+            if (chromeHidden) {
+                IconButton(
+                    onClick = { chromeHidden = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                ) { Icon(Icons.Filled.Menu, "Arayüzü göster") }
+            }
         }
 
-        // ---- Yer imleri çubuğu ----
-        if (vm.settings.showBookmarksBar && vm.bookmarks.isNotEmpty() && !tab.url.startsWith("anka://")) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                vm.bookmarks.take(12).forEach { b ->
-                    InputChip(selected = false, onClick = { vm.navigate(b.url) }, label = { Text(b.title, maxLines = 1) })
+        // ---- Alt alanlar (sadece birden fazla sekme / yer imi / bul varsa) ----
+        if (!chromeHidden) {
+            if (vm.tabs.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    vm.tabs.forEach { t ->
+                        val selected = t.id == vm.activeTabId
+                        InputChip(
+                            selected = selected,
+                            onClick = { vm.switchTab(t.id) },
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (t.isIncognito) Icon(Icons.Filled.VisibilityOff, null, modifier = Modifier.size(14.dp))
+                                    else LetterAvatar(t.title.ifBlank { t.url }, 18, false)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(t.title.ifBlank { domainOf(t.url) }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            },
+                            trailingIcon = {
+                                IconButton(modifier = Modifier.size(16.dp), onClick = { vm.closeTab(t.id) }) {
+                                    Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        )
+                    }
+                    IconButton(onClick = { vm.newTab() }) { Icon(Icons.Filled.Add, "Yeni sekme") }
                 }
             }
-        }
 
-        // ---- Sayfada bul çubuğu ----
-        if (vm.findVisible) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = vm.findQuery,
-                    onValueChange = { vm.findQuery = it },
-                    placeholder = { Text("Sayfada bul...") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardActions = KeyboardActions(onGo = { vm.runFind(true) })
-                )
-                IconButton(onClick = { vm.runFind(false) }) { Icon(Icons.Filled.KeyboardArrowUp, "Önceki") }
-                IconButton(onClick = { vm.runFind(true) }) { Icon(Icons.Filled.KeyboardArrowDown, "Sonraki") }
-                IconButton(onClick = { vm.hideFindBar() }) { Icon(Icons.Filled.Close, "Kapat") }
-            }
-            if (vm.findInfo.isNotBlank()) {
-                Text(vm.findInfo, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
-        }
-
-        // ---- Alt adres çubuğu (omnibox) ----
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = omniboxText,
-                onValueChange = { omniboxText = it },
-                placeholder = { Text("${com.anka.browser.data.SearchEngines.name(vm.settings.searchEngine)} ile ara veya URL yaz") },
-                singleLine = true,
-                leadingIcon = {
-                    if (tab.isIncognito) Icon(Icons.Filled.VisibilityOff, "Gizli sekme")
-                    else if (state?.isSecure == true) Icon(Icons.Filled.Lock, "Güvenli")
-                    else Icon(Icons.Filled.Search, "Ara")
-                },
-                trailingIcon = {
-                    if (omniboxText.isNotBlank()) IconButton(onClick = { omniboxText = "" }) {
-                        Icon(Icons.Filled.Clear, "Temizle")
+            // ---- Yer imleri çubuğu ----
+            if (vm.settings.showBookmarksBar && vm.bookmarks.isNotEmpty() && !tab.url.startsWith("anka://")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    vm.bookmarks.take(12).forEach { b ->
+                        InputChip(selected = false, onClick = { vm.navigate(b.url) }, label = { Text(b.title, maxLines = 1) })
                     }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { vm.navigate(omniboxText) }),
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = vm::toggleBookmark) {
-                Icon(
-                    if (vm.isBookmarked(tab.url)) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    "Yer imi ekle",
-                    tint = if (vm.isBookmarked(tab.url)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                }
             }
-            IconButton(onClick = { vm.findVisible = true }) { Icon(Icons.Filled.FindInPage, "Sayfada bul") }
-            IconButton(onClick = vm::shareCurrentUrl) { Icon(Icons.Filled.Share, "Paylaş") }
-            IconButton(onClick = vm::togglePin) {
-                Icon(if (tab.isPinned) Icons.Filled.PushPin else Icons.Filled.PushPin, "Sabitle")
+
+            // ---- Sayfada bul çubuğu ----
+            if (vm.findVisible) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = vm.findQuery,
+                        onValueChange = { vm.findQuery = it },
+                        placeholder = { Text("Sayfada bul...") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        keyboardActions = KeyboardActions(onGo = { vm.runFind(true) })
+                    )
+                    IconButton(onClick = { vm.runFind(false) }) { Icon(Icons.Filled.KeyboardArrowUp, "Önceki") }
+                    IconButton(onClick = { vm.runFind(true) }) { Icon(Icons.Filled.KeyboardArrowDown, "Sonraki") }
+                    IconButton(onClick = { vm.hideFindBar() }) { Icon(Icons.Filled.Close, "Kapat") }
+                }
+                if (vm.findInfo.isNotBlank()) {
+                    Text(vm.findInfo, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp))
+                }
             }
         }
     }
@@ -212,6 +205,7 @@ fun BrowserScreen(vm: BrowserViewModel) {
     if (showMenu) {
         ModalBottomSheet(onDismissRequest = { showMenu = false }) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                MenuItem(Icons.Filled.Fullscreen, "Tam ekran") { chromeHidden = true; showMenu = false }
                 MenuItem(Icons.Filled.Add, "Yeni sekme") { vm.newTab(); showMenu = false }
                 MenuItem(Icons.Filled.VisibilityOff, "Gizli sekme aç") { vm.newTab(incognito = true); showMenu = false }
                 MenuItem(Icons.Filled.Tab, "Tüm sekmeler") { vm.page = Page.Tabs; showMenu = false }

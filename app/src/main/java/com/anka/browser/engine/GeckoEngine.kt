@@ -267,6 +267,9 @@ class BrowserController(
         )
     }
 
+    /** WebExtension (AMO) kurulumu için runtime erişimi. */
+    val runtimeInstance: GeckoRuntime get() = runtime
+
     private val engines = mutableMapOf<String, TabEngine>()
 
     fun engineFor(tab: com.anka.browser.data.TabData): TabEngine {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.anka.browser.data.*
+import com.anka.browser.engine.AddonManager
 import com.anka.browser.engine.BrowserController
 import com.anka.browser.engine.EngineListener
 import com.anka.browser.engine.TabState
@@ -46,6 +47,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     private val controller = BrowserController(context, this) { settings }
     val browserController: BrowserController get() = controller
+
+    /** Mozilla eklenti mağazası (AMO) yöneticisi. */
+    val addonManager = AddonManager { controller.runtimeInstance }
 
     val activeTab: TabData?
         get() = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
