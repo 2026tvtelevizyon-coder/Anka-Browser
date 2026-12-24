@@ -1,6 +1,5 @@
 package com.anka.browser.engine
 
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,8 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import org.mozilla.geckoview.AllowOrDeny
-import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
@@ -58,8 +55,6 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val _state = MutableStateFlow(AddonUiState())
     val state: StateFlow<AddonUiState> get() = _state
-    private var promptDelegateSet = false
-
     private fun update(block: (AddonUiState) -> AddonUiState) {
         _state.value = block(_state.value)
     }
@@ -69,51 +64,19 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         update { it.copy(logLines = (it.logLines + "[$stamp] $line").takeLast(200)) }
     }
 
-    private fun controller(): WebExtensionController {
-        val ctrl = runtimeProvider().webExtensionController
-        if (!promptDelegateSet) {
-            // Kurulum istemi: kullanıcı "Kur"a tıkladıysa izin verilir
-            // (izinler konsola yazılır). Otomatik onay, ayrı bir diyalog
-            // akışının karmaşıklığını gerektirmeden güvenliği korur.
-            ctrl.setPromptDelegate(object : WebExtensionController.PromptDelegate {
-                override fun onInstallPrompt(ext: WebExtension): GeckoResult<AllowOrDeny> {
-                    log("Kurulum onayı: ${ext.metaData.name} v${ext.metaData.version} — izinler: ${ext.metaData.permissions.joinToString(", ")}")
-                    return GeckoResult.fromValue(AllowOrDeny.ALLOW)
-                }
+    private fun controller(): WebExtensionController = runtimeProvider().webExtensionController
 
-                override fun onUpdatePrompt(
-                    currentlyInstalled: WebExtension,
-                    updatedExtension: WebExtension,
-                    newPermissions: MutableList<String>
-                ): GeckoResult<AllowOrDeny> {
-                    log("Güncelleme onayı: ${updatedExtension.metaData.name} → v${updatedExtension.metaData.version}")
-                    return GeckoResult.fromValue(AllowOrDeny.ALLOW)
-                }
-
-                override fun onOptionalPrompt(
-                    ext: WebExtension,
-                    optionalPermissions: MutableList<String>
-                ): GeckoResult<AllowOrDeny> {
-                    log("İsteğe bağlı izin: ${ext.metaData.name} — ${optionalPermissions.joinToString(", ")}")
-                    return GeckoResult.fromValue(AllowOrDeny.ALLOW)
-                }
-            })
-            promptDelegateSet = true
-        }
-        return ctrl
-    }
-
-    /** Kurulu WebExtension'ları listeler. */
+    /** Kurulu WebExtension'ları listeler. (PromptDelegate set edilmez: kurulum varsayılan onaylanır.) */
     fun refreshInstalled() {
         runCatching {
-            controller().listInstalled().accept(
+            controller().list().accept(
                 { list ->
                     val mapped = list?.map { ext ->
                         InstalledAddon(
-                            id = ext.id,
-                            name = ext.metaData.name ?: ext.id,
-                            version = ext.metaData.version ?: "",
-                            description = ext.metaData.description ?: "",
+                            id = ext.id ?: "",
+                            name = ext.metaData?.name ?: ext.id ?: "",
+                            version = ext.metaData?.version ?: "",
+                            description = ext.metaData?.description ?: "",
                             isBuiltIn = ext.isBuiltIn,
                             ref = ext
                         )
@@ -138,8 +101,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         runCatching {
             controller().install(trimmed).accept(
                 { ext ->
-                    log("Kuruldu: ${ext?.metaData?.name ?: ext?.id}")
-                    update { it.copy(busy = false, statusText = "Eklenti kuruldu: ${ext?.metaData?.name ?: ext?.id}") }
+                    log("Kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}")
+                    update { it.copy(busy = false, statusText = "Eklenti kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}") }
                     refreshInstalled()
                 },
                 { e ->
@@ -214,7 +177,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                 val url = "https://addons.mozilla.org/api/v4/addons/addon/$slug/?lang=tr"
                 val json = withContext(Dispatchers.IO) { httpGet(url) }
                 val obj = JSONObject(json)
-                val fileUrl = obj.optJSONObject("current_version")?.optJSONArray("files")?.optJSONObject(0)?.optString("url", "")
+                val fileUrl = obj.optJSONObject("current_version")?.optJSONArray("files")?.optJSONObject(0)?.optString("url", "") ?: ""
                 if (fileUrl.isBlank()) {
                     log("AMO sayfasında indirme URL'si bulunamadı: $slug")
                     update { it.copy(statusText = "İndirme URL'si bulunamadı: $slug") }
