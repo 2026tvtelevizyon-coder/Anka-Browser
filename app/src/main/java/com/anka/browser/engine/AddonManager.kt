@@ -22,6 +22,8 @@ data class InstalledAddon(
     val version: String,
     val description: String,
     val isBuiltIn: Boolean,
+    val isEnabled: Boolean = false,
+    val optionsPageUrl: String? = null,
     val ref: WebExtension
 )
 
@@ -74,6 +76,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     private var promptDelegateSet = false
     private val installingUrls = mutableSetOf<String>()
     private val actions = mutableMapOf<String, WebExtension.Action>()
+    private var popupShown = false
 
     /** Eklentinin kendi arayüzü (popup) isteği geldiğinde çağrılır. */
     private val actionDelegate = object : WebExtension.ActionDelegate {
@@ -99,6 +102,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             extension: WebExtension,
             action: WebExtension.Action
         ): GeckoResult<org.mozilla.geckoview.GeckoSession>? {
+            popupShown = true
             val session = org.mozilla.geckoview.GeckoSession()
             runCatching { session.open(runtimeProvider()) }.onFailure {
                 log("Popup oturumu açılamadı: ${it.message}")
@@ -121,20 +125,50 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         ): GeckoResult<org.mozilla.geckoview.GeckoSession>? = onTogglePopup(extension, action)
     }
 
-    /** Eklentinin kendi arayüzünü açar (popup varsa popup, yoksa ayarlar sayfası). */
-    fun openExtensionUi(addon: InstalledAddon, openUrl: (String) -> Unit) {
+    /**
+     * Eklentinin kendi arayüzünü açar: popup varsa popup, yoksa ayarlar
+     * sayfası. Aksiyon bildirimi henüz gelmediyse eklentiyi etkinleştirip
+     * bir kez daha dener (aksi halde menü dokunuşu sessizce ölür).
+     */
+    fun openExtensionUi(addon: InstalledAddon, openUrl: (String) -> Unit, retried: Boolean = false) {
+        popupShown = false
         val action = actions[addon.id]
         if (action != null) {
             log("Eklenti arayüzü açılıyor: ${addon.name}")
             runCatching { action.click() }.onFailure { log("Eklenti arayüzü açılamadı: ${it.message}") }
+            // Popup açılmadıysa ayarlar sayfasına düş.
+            scope.launch {
+                delay(1500)
+                if (!popupShown && !addon.optionsPageUrl.isNullOrBlank()) {
+                    log("Popup açılmadı, ayarlar sayfası açılıyor: ${addon.name}")
+                    openUrl(addon.optionsPageUrl!!)
+                }
+            }
             return
         }
-        val optionsUrl = addon.ref.metaData?.optionsPageUrl
-        if (!optionsUrl.isNullOrBlank()) {
-            log("Eklenti ayarları açılıyor: ${addon.name} → $optionsUrl")
-            openUrl(optionsUrl)
-        } else {
-            log("Bu eklentinin kendi arayüzü yok: ${addon.name}")
+        if (!addon.optionsPageUrl.isNullOrBlank()) {
+            log("Eklenti ayarları açılıyor: ${addon.name} → ${addon.optionsPageUrl}")
+            openUrl(addon.optionsPageUrl!!)
+            return
+        }
+        log("Eklenti arayüzü bulunamadı, etkinleştirip yeniden deneniyor: ${addon.name}")
+        if (!addon.isEnabled) {
+            runCatching {
+                controller().enable(addon.ref, WebExtensionController.EnableSource.USER).accept(
+                    { log("Etkinleştirildi: ${addon.name}") },
+                    { e -> log("Etkinleştirme hatası: ${e?.message ?: "bilinmeyen hata"}") }
+                )
+            }.onFailure { log("Etkinleştirme çağrılamadı: ${it.message}") }
+        }
+        runCatching { addon.ref.setActionDelegate(actionDelegate) }
+        if (!retried) {
+            scope.launch {
+                delay(1500)
+                refreshInstalled()
+                delay(800)
+                val fresh = _state.value.installed.firstOrNull { it.id == addon.id }
+                if (fresh != null) openExtensionUi(fresh, openUrl, retried = true)
+            }
         }
     }
 
@@ -357,6 +391,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                             version = ext.metaData?.version ?: "",
                             description = ext.metaData?.description ?: "",
                             isBuiltIn = ext.isBuiltIn,
+                            isEnabled = ext.metaData?.enabled ?: false,
+                            optionsPageUrl = ext.metaData?.optionsPageUrl,
                             ref = ext
                         )
                     }
