@@ -24,13 +24,11 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
     var editing by remember { mutableStateOf<ExtensionItem?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     val addons by vm.addonManager.state.collectAsState()
-    var amoQuery by remember { mutableStateOf("") }
-    var directUrl by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.addonManager.refreshInstalled() }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PhoenixHeader("Eklentiler", "Mozilla mağazasından (AMO) WebExtension kurun")
+        PhoenixHeader("Eklentiler", "Eklentiler yalnızca Mozilla mağazasından (AMO) kurulur")
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
@@ -47,13 +45,13 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Eklenti kurmak için Firefox'un kendi mağazasını açın: eklentiyi seçin, " +
-                                "\"Yükle\"ye basın, çıkan onay ekranında \"Ekle\" deyin. " +
+                            "Eklenti kurmak için Firefox'un kendi mağazasını açın: " +
+                                "eklentiyi seçin, \"Yükle\"ye basın, çıkan onay ekranında \"Ekle\" deyin. " +
                                 "Kurulum, GeckoView tarafından imzası doğrulanarak yapılır.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = { vm.navigate("https://addons.mozilla.org/tr/firefox/") },
                             modifier = Modifier.fillMaxWidth()
@@ -62,72 +60,22 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text("addons.mozilla.org'ta Eklenti Kur")
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text("veya hızlı arama:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = amoQuery,
-                                onValueChange = { amoQuery = it },
-                                placeholder = { Text("Eklenti ara (örn. uBlock, Dark Reader)") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (addons.promptDelegateRegistered) "✓ Kurulum onay istemi hazır" else "Kurulum onay istemi kuruluyor…",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (addons.promptDelegateRegistered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = { if (amoQuery.isNotBlank()) vm.addonManager.searchAmo(amoQuery) },
-                                enabled = !addons.searching
-                            ) { Text(if (addons.searching) "Aranıyor..." else "Ara") }
-                        }
-                        Row(modifier = Modifier.padding(top = 8.dp)) {
+                            Spacer(Modifier.weight(1f))
                             TextButton(onClick = { vm.addonManager.refreshInstalled() }) {
                                 Text("Kuruluları Yenile")
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = directUrl,
-                            onValueChange = { directUrl = it },
-                            placeholder = { Text("Doğrudan: AMO sayfası veya .xpi URL'si") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(modifier = Modifier.padding(top = 8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (directUrl.contains(".xpi") || directUrl.contains("/downloads/")) {
-                                        vm.addonManager.installFromUrl(directUrl)
-                                    } else if (directUrl.contains("addons.mozilla.org")) {
-                                        vm.addonManager.installFromAmoPageUrl(directUrl)
-                                    }
-                                },
-                                enabled = directUrl.isNotBlank() && !addons.busy
-                            ) { Text("Doğrudan Kur") }
-                        }
-                        Text(addons.statusText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                    }
-                }
-            }
-
-            // ---- Arama sonuçları ----
-            if (addons.searchResults.isNotEmpty()) {
-                item { Text("Arama Sonuçları", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-                items(addons.searchResults, key = { it.guid }) { r ->
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(r.name, fontWeight = FontWeight.SemiBold)
-                            if (r.summary.isNotBlank()) {
-                                Text(r.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
-                            }
-                            Row(modifier = Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = {}, label = { Text("v${r.version}") })
-                                Spacer(Modifier.weight(1f))
-                                Button(
-                                    onClick = { vm.addonManager.installSearchResult(r) },
-                                    enabled = !addons.busy
-                                ) { Text("Kur") }
-                            }
-                        }
+                        Text(addons.statusText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
@@ -137,7 +85,7 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
             if (addons.installed.isEmpty()) {
                 item {
                     Text(
-                        "Henüz WebExtension kurulu değil. Yukarıdan AMO'da arama yapın.",
+                        "Henüz WebExtension kurulu değil. Yukarıdaki butonla AMO'yu açıp bir eklenti seçin.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -166,7 +114,10 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
                 item {
                     Card(shape = RoundedCornerShape(14.dp)) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Eklenti Günlüğü", fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("Eklenti Günlüğü", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { vm.addonManager.clearLog() }) { Text("Temizle") }
+                            }
                             addons.logLines.takeLast(30).forEach { line ->
                                 Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                             }

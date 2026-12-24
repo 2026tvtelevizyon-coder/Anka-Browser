@@ -258,7 +258,8 @@ class TabEngine(
 class BrowserController(
     private val context: Context,
     private val listener: EngineListener,
-    private val settingsProvider: () -> AppSettings
+    private val settingsProvider: () -> AppSettings,
+    private val promptDelegateProvider: () -> org.mozilla.geckoview.WebExtensionController.PromptDelegate? = { null }
 ) {
     private val runtime: GeckoRuntime by lazy {
         GeckoRuntime.create(
@@ -281,6 +282,12 @@ class BrowserController(
     fun stateFor(tab: com.anka.browser.data.TabData): TabState = engineFor(tab).state
 
     fun attach(view: GeckoView, tab: com.anka.browser.data.TabData) {
+        // Sayfa yüklenmeden önce AMO kurulum onay istemini garanti altına al.
+        runCatching {
+            promptDelegateProvider()?.let { delegate ->
+                runtime.webExtensionController.setPromptDelegate(delegate)
+            }
+        }
         val engine = engineFor(tab)
         engine.open()
         engine.attach(view)

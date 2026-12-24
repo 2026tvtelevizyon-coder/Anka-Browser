@@ -45,7 +45,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     var findInfo by mutableStateOf("")
         private set
 
-    private val controller = BrowserController(context, this) { settings }
+    private val controller = BrowserController(
+        context = context,
+        listener = this,
+        settingsProvider = { settings },
+        promptDelegateProvider = { addonManager.promptDelegate }
+    )
     val browserController: BrowserController get() = controller
 
     /** Mozilla eklenti mağazası (AMO) yöneticisi. */
