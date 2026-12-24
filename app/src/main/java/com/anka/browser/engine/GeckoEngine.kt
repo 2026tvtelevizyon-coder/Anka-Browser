@@ -166,6 +166,9 @@ class TabEngine(
         if (view.session !== session) {
             view.setSession(session)
         }
+        // Eklenti popup'ının "aktif sekme" sorgularında bu sekmeyi
+        // bulabilmesi için oturumu aktif işaretle.
+        runCatching { session.setActive(true) }
     }
 
     /** addons.mozilla.org'un dosya uç noktası mı? (örn. .../firefox/downloads/file/123/name.xpi) */
@@ -185,7 +188,10 @@ class TabEngine(
     }
 
     fun close() {
-        if (session.isOpen) session.close()
+        if (session.isOpen) {
+            runCatching { session.setActive(false) }
+            session.close()
+        }
     }
 
     fun load(url: String) {

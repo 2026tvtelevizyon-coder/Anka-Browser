@@ -85,7 +85,10 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             session: org.mozilla.geckoview.GeckoSession?,
             action: WebExtension.Action
         ) {
-            if (session == null) actions[extension.id] = action
+            // Sekmeye özel (session != null) bildirim de dahil her aksiyonu
+            // önbelleğe al; click() yalnızca extensionId + tür kullanır.
+            actions[extension.id] = action
+            log("Eklenti aksiyonu alındı: ${extension.metaData?.name ?: extension.id}")
         }
 
         override fun onPageAction(
@@ -93,8 +96,9 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             session: org.mozilla.geckoview.GeckoSession?,
             action: WebExtension.Action
         ) {
-            if (session == null && !actions.containsKey(extension.id)) {
+            if (!actions.containsKey(extension.id)) {
                 actions[extension.id] = action
+                log("Eklenti aksiyonu alındı: ${extension.metaData?.name ?: extension.id}")
             }
         }
 
@@ -103,6 +107,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             action: WebExtension.Action
         ): GeckoResult<org.mozilla.geckoview.GeckoSession>? {
             popupShown = true
+            log("Popup açılıyor: ${extension.metaData?.name ?: extension.id}")
             val session = org.mozilla.geckoview.GeckoSession()
             runCatching { session.open(runtimeProvider()) }.onFailure {
                 log("Popup oturumu açılamadı: ${it.message}")
@@ -126,32 +131,19 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     }
 
     /**
-     * Eklentinin kendi arayüzünü açar: popup varsa popup, yoksa ayarlar
-     * sayfası. Aksiyon bildirimi henüz gelmediyse eklentiyi etkinleştirip
-     * bir kez daha dener (aksi halde menü dokunuşu sessizce ölür).
+     * Eklentinin kendi arayüzünü açar: önce popup (aksiyon bildirimi),
+     * bildirim gelmezse ayarlar sayfası. Aksiyon bildirimi henüz
+     * gelmemişse eklentiyi etkinleştirip bildirimi bir süre bekler;
+     * ayarlar sayfasına ancak popup bildirimi gelmezse düşer.
      */
-    fun openExtensionUi(addon: InstalledAddon, openUrl: (String) -> Unit, retried: Boolean = false) {
+    fun openExtensionUi(addon: InstalledAddon, openUrl: (String) -> Unit) {
         popupShown = false
-        val action = actions[addon.id]
-        if (action != null) {
-            log("Eklenti arayüzü açılıyor: ${addon.name}")
-            runCatching { action.click() }.onFailure { log("Eklenti arayüzü açılamadı: ${it.message}") }
-            // Popup açılmadıysa ayarlar sayfasına düş.
-            scope.launch {
-                delay(1500)
-                if (!popupShown && !addon.optionsPageUrl.isNullOrBlank()) {
-                    log("Popup açılmadı, ayarlar sayfası açılıyor: ${addon.name}")
-                    openUrl(addon.optionsPageUrl!!)
-                }
-            }
+        val cached = actions[addon.id]
+        if (cached != null) {
+            clickAction(addon, cached, openUrl)
             return
         }
-        if (!addon.optionsPageUrl.isNullOrBlank()) {
-            log("Eklenti ayarları açılıyor: ${addon.name} → ${addon.optionsPageUrl}")
-            openUrl(addon.optionsPageUrl!!)
-            return
-        }
-        log("Eklenti arayüzü bulunamadı, etkinleştirip yeniden deneniyor: ${addon.name}")
+        log("Eklenti popup bildirimi bekleniyor: ${addon.name}")
         if (!addon.isEnabled) {
             runCatching {
                 controller().enable(addon.ref, WebExtensionController.EnableSource.USER).accept(
@@ -161,13 +153,33 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             }.onFailure { log("Etkinleştirme çağrılamadı: ${it.message}") }
         }
         runCatching { addon.ref.setActionDelegate(actionDelegate) }
-        if (!retried) {
-            scope.launch {
-                delay(1500)
-                refreshInstalled()
-                delay(800)
-                val fresh = _state.value.installed.firstOrNull { it.id == addon.id }
-                if (fresh != null) openExtensionUi(fresh, openUrl, retried = true)
+        scope.launch {
+            var action: WebExtension.Action? = null
+            repeat(10) { // ~3 sn boyunca aksiyon bildirimi beklenir
+                delay(300)
+                action = actions[addon.id]
+                if (action != null) return@repeat
+            }
+            if (action != null) {
+                clickAction(addon, action, openUrl)
+            } else if (!addon.optionsPageUrl.isNullOrBlank()) {
+                log("Popup bildirimi gelmedi, ayarlar sayfası açılıyor: ${addon.name}")
+                openUrl(addon.optionsPageUrl!!)
+            } else {
+                log("Bu eklentinin kendi arayüzü yok: ${addon.name}")
+            }
+        }
+    }
+
+    private fun clickAction(addon: InstalledAddon, action: WebExtension.Action, openUrl: (String) -> Unit) {
+        log("Eklenti popup'ı açılıyor: ${addon.name}")
+        runCatching { action.click() }.onFailure { log("Eklenti popup'ı açılamadı: ${it.message}") }
+        // Popup açılmadıysa ayarlar sayfasına düş.
+        scope.launch {
+            delay(1500)
+            if (!popupShown && !addon.optionsPageUrl.isNullOrBlank()) {
+                log("Popup açılmadı, ayarlar sayfası açılıyor: ${addon.name}")
+                openUrl(addon.optionsPageUrl!!)
             }
         }
     }
