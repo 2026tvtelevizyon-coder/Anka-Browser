@@ -56,7 +56,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         settingsProvider = { settings },
         promptDelegateProvider = { addonManager.promptDelegate },
         amoInstallHandler = { url -> addonManager.installFromAmoFileUrl(url) },
-        sessionActionDelegateRegistrar = { session -> addonManager.registerSessionActionDelegate(session) }
+        sessionActionDelegateRegistrar = { session -> addonManager.registerSessionActionDelegate(session) },
+        tabActiveHandler = { session, active -> addonManager.setTabActive(session, active) }
     )
     val browserController: BrowserController get() = controller
 

@@ -188,6 +188,20 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     }
 
     /**
+     * Oturumu eklenti tarafında aktif/pasif sekme olarak işaretler.
+     * GeckoView'ün JS sekme takipçisi oturumu ancak bu çağrıyla tanır;
+     * eklenti popup'ı aktif sekmeyi bu sayede bulur. (AC karşılığı:
+     * GeckoEngineSession.markActiveForWebExtensions)
+     */
+    fun setTabActive(session: GeckoSession, active: Boolean) {
+        runCatching { controller().setTabActive(session, active) }
+            .onFailure { log("setTabActive çağrılamadı: ${it.message}") }
+        if (active) {
+            log("Aktif sekme işaretlendi (eklenti tarafında)")
+        }
+    }
+
+    /**
      * Sekme oturumuna kurulu eklentilerin aksiyon delegesini kaydeder.
      * GeckoView'ün JS tarafındaki sekme takipçisi oturumu ancak bu
      * kayıtla tanır; eklenti popup'ı aktif sekmeyi bu sayede bulur.

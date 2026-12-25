@@ -289,7 +289,8 @@ class BrowserController(
     private val settingsProvider: () -> AppSettings,
     private val promptDelegateProvider: () -> org.mozilla.geckoview.WebExtensionController.PromptDelegate? = { null },
     private val amoInstallHandler: (String) -> Unit = {},
-    private val sessionActionDelegateRegistrar: (GeckoSession) -> Unit = {}
+    private val sessionActionDelegateRegistrar: (GeckoSession) -> Unit = {},
+    private val tabActiveHandler: (GeckoSession, Boolean) -> Unit = { _, _ -> }
 ) {
     private val runtime: GeckoRuntime by lazy {
         GeckoRuntime.create(
@@ -302,6 +303,7 @@ class BrowserController(
     val runtimeInstance: GeckoRuntime get() = runtime
 
     private val engines = mutableMapOf<String, TabEngine>()
+    private var activeEngine: TabEngine? = null
 
     fun engineFor(tab: com.anka.browser.data.TabData): TabEngine {
         return engines.getOrPut(tab.id) {
@@ -326,10 +328,22 @@ class BrowserController(
         val engine = engineFor(tab)
         engine.open()
         engine.attach(view)
+        // Eklenti tarafında aktif sekmeyi güncelle: eski sekmeyi pasif,
+        // bunu aktif işaretle (Firefox Android düzeni).
+        if (activeEngine !== engine) {
+            activeEngine?.let { runCatching { tabActiveHandler(it.session, false) } }
+            activeEngine = engine
+            runCatching { tabActiveHandler(engine.session, true) }
+        }
     }
 
     fun closeTab(tab: com.anka.browser.data.TabData) {
-        engines.remove(tab.id)?.close()
+        val engine = engines.remove(tab.id) ?: return
+        if (activeEngine === engine) {
+            runCatching { tabActiveHandler(engine.session, false) }
+            activeEngine = null
+        }
+        engine.close()
     }
 
     fun shutdownAll() {
