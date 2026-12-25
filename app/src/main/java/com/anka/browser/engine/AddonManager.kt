@@ -243,7 +243,6 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             log("Popup oturumu açılamadı: ${e.message}")
             return false
         }
-        runCatching { session.settings.isExtensionPopup = true }
         popupShown = true
         update { it.copy(activePopup = ActivePopup(addon.name, session)) }
         runCatching { session.loadUri(uri) }.onFailure {
