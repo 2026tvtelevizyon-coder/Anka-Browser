@@ -267,7 +267,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             }
 
             override fun onPageStop(popupSession: GeckoSession, success: Boolean) {
-                log("Popup sayfası yüklendi (başarılı=$success): ${popupSession.uri ?: ""}")
+                log("Popup sayfası yüklendi (başarılı=$success)")
             }
         })
         try {
