@@ -179,14 +179,25 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     }
 
     /**
-     * Popup'ı açar. Action.click() yerine native sorguyu kendimiz yapıyoruz:
-     * click(), native boş adres dönerse sessizce hiçbir şey yapmıyor ve
-     * onTogglePopup hiç çağrılmıyordu. Adres gelirse popup oturumunu
-     * kendimiz açıp yüklüyoruz; adres boş gelirse yaygın popup.html
-     * desenini deniyoruz, o da olmazsa ayarlar sayfasına düşüyoruz.
+     * Popup'ı açar. Native click sorgusu Anka'da hiç cevap vermiyor
+     * (ne adres ne hata dönüyor), bu yüzden tahmini popup adresini
+     * (baseUrl + popup.html) hemen açıyoruz; native cevabı arka planda
+     * dinleyip gerçek adres gelirse onu yüklüyoruz. Hiçbiri olmazsa
+     * ayarlar sayfasına düşüyoruz.
      */
     private fun clickAction(addon: InstalledAddon, cached: CachedAction, openUrl: (String) -> Unit) {
         log("Eklenti popup'ı açılıyor: ${addon.name}")
+        val baseUrl = addon.ref.metaData?.baseUrl
+        val guess = baseUrl?.let {
+            if (it.endsWith("/")) it + "popup.html" else "$it/popup.html"
+        }
+        var openedUri: String? = null
+        if (!guess.isNullOrEmpty()) {
+            if (openPopupSession(addon, guess)) {
+                openedUri = guess
+                log("Popup tahmini adresi açılıyor: $guess")
+            }
+        }
         val event = if (cached.isBrowserAction) {
             "GeckoView:BrowserAction:Click"
         } else {
@@ -194,43 +205,40 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         }
         val bundle = GeckoBundle(1)
         bundle.putString("extensionId", addon.id)
-        var answered = false
         runCatching {
             EventDispatcher.getInstance().queryString(event, bundle).accept(
                 { uri ->
-                    answered = true
                     if (!uri.isNullOrEmpty()) {
                         log("Popup adresi alındı: $uri")
-                        if (!openPopupSession(addon, uri)) {
+                        if (uri == openedUri) {
+                            // Tahmin zaten doğruydu.
+                        } else if (openedUri != null) {
+                            log("Popup gerçek adresi yükleniyor: $uri")
+                            val current = _state.value.activePopup
+                            if (current != null && current.extensionName == addon.name) {
+                                runCatching { current.session.loadUri(uri) }
+                            } else if (!openPopupSession(addon, uri)) {
+                                fallbackToOptions(addon, openUrl, "Popup açılamadı")
+                            }
+                        } else if (!openPopupSession(addon, uri)) {
                             fallbackToOptions(addon, openUrl, "Popup açılamadı")
                         }
                     } else {
-                        val guess = addon.ref.metaData?.baseUrl?.let { it + "popup.html" }
-                        if (!guess.isNullOrEmpty()) {
-                            log("Popup adresi boş geldi, popup.html deneniyor: $guess")
-                            if (!openPopupSession(addon, guess)) {
-                                fallbackToOptions(addon, openUrl, "Popup açılamadı")
-                            }
-                        } else {
-                            fallbackToOptions(addon, openUrl, "Popup adresi gelmedi")
-                        }
+                        log("Popup adresi boş geldi: ${addon.name}")
                     }
                 },
                 { e ->
-                    answered = true
                     log("Popup sorgu hatası: ${e?.message ?: "bilinmeyen hata"}")
-                    fallbackToOptions(addon, openUrl, "Popup sorgusu başarısız")
                 }
             )
         }.onFailure {
             log("Popup sorgusu gönderilemedi: ${it.message}")
-            fallbackToOptions(addon, openUrl, "Popup sorgusu gönderilemedi")
         }
-        // Native cevap hiç gelmezse bir süre bekleyip ayarlara düş.
+        // Tahmin de açılamadıysa ve native de cevap vermezse ayarlara düş.
         scope.launch {
-            delay(4000)
-            if (!answered && !popupShown) {
-                fallbackToOptions(addon, openUrl, "Popup cevabı gelmedi")
+            delay(3000)
+            if (!popupShown) {
+                fallbackToOptions(addon, openUrl, "Popup açılamadı")
             }
         }
     }
