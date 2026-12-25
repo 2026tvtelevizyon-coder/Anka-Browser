@@ -88,6 +88,17 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
         }
+        // Eklentinin yeni sekme / ayarlar sayfası isteğini sekme açılışına bağla.
+        addonManager.newTabSessionProvider = { url ->
+            val knownIds = tabs.map { it.id }.toSet()
+            newTab(url = url)
+            val created = tabs.firstOrNull { it.id !in knownIds } ?: activeTab
+            created?.let { tab ->
+                val engine = controller.engineFor(tab)
+                engine.open()
+                engine.session
+            }
+        }
         AnkaStore.init(context)
         FridaManager.init(context)
         settings = AnkaStore.loadSettings()

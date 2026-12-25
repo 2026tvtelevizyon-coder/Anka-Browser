@@ -86,6 +86,9 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     private val actions = mutableMapOf<String, CachedAction>()
     private var popupShown = false
 
+    /** Eklenti yeni sekme isterse VM'in sekme açması için köprü. */
+    var newTabSessionProvider: ((String) -> GeckoSession?)? = null
+
     /** Eklentinin kendi arayüzü (popup) isteği geldiğinde çağrılır. */
     private val actionDelegate = object : WebExtension.ActionDelegate {
         override fun onBrowserAction(
@@ -139,6 +142,52 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     }
 
     /**
+     * Varsayılan sekme delegesi (Firefox Android / Android Components
+     * düzeni). Varlığı, GeckoView'ün JS tarafındaki sekme takipçisinin
+     * oturumları sekme olarak tanımasını sağlar; eklenti popup'ı aktif
+     * sekmeyi ancak böyle bulabilir.
+     */
+    private val tabDelegate = object : WebExtension.TabDelegate {
+        override fun onNewTab(
+            source: WebExtension,
+            createDetails: WebExtension.CreateTabDetails
+        ): GeckoResult<GeckoSession>? {
+            val url = createDetails.url
+            log("Eklenti yeni sekme istedi: ${url ?: ""}")
+            if (url.isNullOrEmpty()) return null
+            val session = runCatching { newTabSessionProvider?.invoke(url) }.getOrNull()
+            return session?.let { GeckoResult.fromValue(it) }
+        }
+
+        override fun onOpenOptionsPage(source: WebExtension) {
+            val url = source.metaData?.optionsPageUrl
+            log("Eklenti ayarlar sayfası istedi: ${url ?: ""}")
+            if (!url.isNullOrEmpty()) {
+                runCatching { newTabSessionProvider?.invoke(url) }
+            }
+        }
+    }
+
+    /** Oturum bazlı sekme delegesi (bkz. [tabDelegate]). */
+    private val sessionTabDelegate = object : WebExtension.SessionTabDelegate {
+        override fun onUpdateTab(
+            source: WebExtension,
+            session: GeckoSession,
+            updateDetails: WebExtension.UpdateTabDetails
+        ): GeckoResult<AllowOrDeny> {
+            return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+        }
+
+        override fun onCloseTab(
+            source: WebExtension?,
+            session: GeckoSession
+        ): GeckoResult<AllowOrDeny> {
+            log("Eklenti sekmeyi kapatmak istedi (reddedildi)")
+            return GeckoResult.fromValue(AllowOrDeny.DENY)
+        }
+    }
+
+    /**
      * Sekme oturumuna kurulu eklentilerin aksiyon delegesini kaydeder.
      * GeckoView'ün JS tarafındaki sekme takipçisi oturumu ancak bu
      * kayıtla tanır; eklenti popup'ı aktif sekmeyi bu sayede bulur.
@@ -147,6 +196,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         _state.value.installed.forEach { addon ->
             runCatching {
                 session.webExtensionController.setActionDelegate(addon.ref, actionDelegate)
+                session.webExtensionController.setTabDelegate(addon.ref, sessionTabDelegate)
             }
         }
     }
@@ -525,6 +575,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                 { list ->
                     val mapped = (list ?: emptyList()).map { ext ->
                         runCatching { ext.setActionDelegate(actionDelegate) }
+                        runCatching { ext.tabDelegate = tabDelegate }
                         InstalledAddon(
                             id = ext.id ?: "",
                             name = ext.metaData?.name ?: ext.id ?: "",
