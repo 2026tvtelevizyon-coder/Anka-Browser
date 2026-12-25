@@ -3,10 +3,12 @@ package com.anka.browser.state
 import android.app.Application
 import android.content.Intent
 import android.webkit.CookieManager
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.anka.browser.data.*
 import com.anka.browser.engine.AddonManager
 import com.anka.browser.engine.BrowserController
@@ -14,6 +16,9 @@ import com.anka.browser.engine.EngineListener
 import com.anka.browser.engine.TabState
 import com.anka.browser.frida.FridaManager
 import java.io.File
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class BrowserViewModel(application: Application) : AndroidViewModel(application),
     EngineListener {
@@ -50,7 +55,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         listener = this,
         settingsProvider = { settings },
         promptDelegateProvider = { addonManager.promptDelegate },
-        amoInstallHandler = { url -> addonManager.installFromAmoFileUrl(url) }
+        amoInstallHandler = { url -> addonManager.installFromAmoFileUrl(url) },
+        sessionActionDelegateRegistrar = { session -> addonManager.registerSessionActionDelegate(session) }
     )
     val browserController: BrowserController get() = controller
 
@@ -64,6 +70,24 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         get() = activeTab?.let { controller.stateFor(it) }
 
     init {
+        // Eklenti listesi değişince tüm sekme oturumlarına delegeleri yeniden kaydet.
+        viewModelScope.launch {
+            addonManager.state
+                .map { it.installed }
+                .distinctUntilChanged()
+                .collect { controller.refreshSessionDelegates() }
+        }
+        // Kurulum başarısında tarama ekranında bildirim göster.
+        viewModelScope.launch {
+            addonManager.state
+                .map { it.statusText }
+                .distinctUntilChanged()
+                .collect { text ->
+                    if (text.startsWith("Eklenti başarıyla yüklendi")) {
+                        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                    }
+                }
+        }
         AnkaStore.init(context)
         FridaManager.init(context)
         settings = AnkaStore.loadSettings()

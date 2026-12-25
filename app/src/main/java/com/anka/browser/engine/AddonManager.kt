@@ -139,6 +139,19 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     }
 
     /**
+     * Sekme oturumuna kurulu eklentilerin aksiyon delegesini kaydeder.
+     * GeckoView'ün JS tarafındaki sekme takipçisi oturumu ancak bu
+     * kayıtla tanır; eklenti popup'ı aktif sekmeyi bu sayede bulur.
+     */
+    fun registerSessionActionDelegate(session: GeckoSession) {
+        _state.value.installed.forEach { addon ->
+            runCatching {
+                session.webExtensionController.setActionDelegate(addon.ref, actionDelegate)
+            }
+        }
+    }
+
+    /**
      * Eklentinin kendi arayüzünü açar: önce popup (aksiyon bildirimi),
      * bildirim gelmezse ayarlar sayfası. Aksiyon bildirimi henüz
      * gelmemişse eklentiyi etkinleştirip bildirimi bir süre bekler;
@@ -277,6 +290,9 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             return false
         }
         runCatching { session.setActive(true) }
+        runCatching {
+            session.webExtensionController.setActionDelegate(addon.ref, actionDelegate)
+        }
         popupShown = true
         update { it.copy(activePopup = ActivePopup(addon.name, session)) }
         runCatching { session.loadUri(uri) }.onFailure {
@@ -459,7 +475,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             controller().install(trimmed).accept(
                 { ext ->
                     installingUrls.remove(trimmed)
-                    log("Kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}")
+                    log("Eklenti başarıyla yüklendi: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}")
                     // Kurulum bitince eklenti otomatik etkinleşsin.
                     ext?.let { installed ->
                         runCatching {
@@ -473,7 +489,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
                     update {
                         it.copy(
                             busy = false,
-                            statusText = "Eklenti kuruldu: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}"
+                            statusText = "Eklenti başarıyla yüklendi: ${ext?.metaData?.name ?: ext?.id ?: "eklenti"}"
                         )
                     }
                     refreshInstalled()

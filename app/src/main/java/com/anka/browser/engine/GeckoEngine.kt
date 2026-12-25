@@ -50,7 +50,8 @@ class TabEngine(
     private val listener: EngineListener,
     val state: TabState,
     private val settingsProvider: () -> AppSettings,
-    private val amoInstallHandler: (String) -> Unit = {}
+    private val amoInstallHandler: (String) -> Unit = {},
+    private val sessionActionDelegateRegistrar: (GeckoSession) -> Unit = {}
 ) {
     // GeckoView 138: ayarlar yalnızca kurucuya verilir (session.settings salt okunur).
     val session: GeckoSession = GeckoSession(buildSettings(settingsProvider()))
@@ -169,6 +170,12 @@ class TabEngine(
         // Eklenti popup'ının "aktif sekme" sorgularında bu sekmeyi
         // bulabilmesi için oturumu aktif işaretle.
         runCatching { session.setActive(true) }
+        registerActionDelegates()
+    }
+
+    /** Bu oturuma kurulu eklentilerin aksiyon delegelerini kaydeder. */
+    fun registerActionDelegates() {
+        sessionActionDelegateRegistrar(session)
     }
 
     /** addons.mozilla.org'un dosya uç noktası mı? (örn. .../firefox/downloads/file/123/name.xpi) */
@@ -281,7 +288,8 @@ class BrowserController(
     private val listener: EngineListener,
     private val settingsProvider: () -> AppSettings,
     private val promptDelegateProvider: () -> org.mozilla.geckoview.WebExtensionController.PromptDelegate? = { null },
-    private val amoInstallHandler: (String) -> Unit = {}
+    private val amoInstallHandler: (String) -> Unit = {},
+    private val sessionActionDelegateRegistrar: (GeckoSession) -> Unit = {}
 ) {
     private val runtime: GeckoRuntime by lazy {
         GeckoRuntime.create(
@@ -297,8 +305,13 @@ class BrowserController(
 
     fun engineFor(tab: com.anka.browser.data.TabData): TabEngine {
         return engines.getOrPut(tab.id) {
-            TabEngine(context, runtime, listener, TabState(tab), settingsProvider, amoInstallHandler)
+            TabEngine(context, runtime, listener, TabState(tab), settingsProvider, amoInstallHandler, sessionActionDelegateRegistrar)
         }
+    }
+
+    /** Tüm açık sekme oturumlarına eklenti delegelerini yeniden kaydeder. */
+    fun refreshSessionDelegates() {
+        engines.values.forEach { it.registerActionDelegates() }
     }
 
     fun stateFor(tab: com.anka.browser.data.TabData): TabState = engineFor(tab).state
