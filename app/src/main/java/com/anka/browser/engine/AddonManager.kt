@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.EventDispatcher
+import org.mozilla.geckoview.GeckoBundle
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.WebExtension
@@ -75,7 +77,12 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
     val state: StateFlow<AddonUiState> get() = _state
     private var promptDelegateSet = false
     private val installingUrls = mutableSetOf<String>()
-    private val actions = mutableMapOf<String, WebExtension.Action>()
+    private data class CachedAction(
+        val action: WebExtension.Action,
+        val isBrowserAction: Boolean
+    )
+
+    private val actions = mutableMapOf<String, CachedAction>()
     private var popupShown = false
 
     /** Eklentinin kendi arayüzü (popup) isteği geldiğinde çağrılır. */
@@ -86,8 +93,8 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             action: WebExtension.Action
         ) {
             // Sekmeye özel (session != null) bildirim de dahil her aksiyonu
-            // önbelleğe al; click() yalnızca extensionId + tür kullanır.
-            actions[extension.id] = action
+            // önbelleğe al; popup sorgusu yalnızca extensionId + tür kullanır.
+            actions[extension.id] = CachedAction(action, isBrowserAction = true)
             log("Eklenti aksiyonu alındı: ${extension.metaData?.name ?: extension.id}")
         }
 
@@ -97,7 +104,7 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
             action: WebExtension.Action
         ) {
             if (!actions.containsKey(extension.id)) {
-                actions[extension.id] = action
+                actions[extension.id] = CachedAction(action, isBrowserAction = false)
                 log("Eklenti aksiyonu alındı: ${extension.metaData?.name ?: extension.id}")
             }
         }
@@ -154,14 +161,14 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         }
         runCatching { addon.ref.setActionDelegate(actionDelegate) }
         scope.launch {
-            var action: WebExtension.Action? = null
+            var cachedAction: CachedAction? = null
             repeat(10) { // ~3 sn boyunca aksiyon bildirimi beklenir
                 delay(300)
-                action = actions[addon.id]
-                if (action != null) return@repeat
+                cachedAction = actions[addon.id]
+                if (cachedAction != null) return@repeat
             }
-            if (action != null) {
-                clickAction(addon, action, openUrl)
+            if (cachedAction != null) {
+                clickAction(addon, cachedAction, openUrl)
             } else if (!addon.optionsPageUrl.isNullOrBlank()) {
                 log("Popup bildirimi gelmedi, ayarlar sayfası açılıyor: ${addon.name}")
                 openUrl(addon.optionsPageUrl!!)
@@ -171,16 +178,88 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
         }
     }
 
-    private fun clickAction(addon: InstalledAddon, action: WebExtension.Action, openUrl: (String) -> Unit) {
+    /**
+     * Popup'ı açar. Action.click() yerine native sorguyu kendimiz yapıyoruz:
+     * click(), native boş adres dönerse sessizce hiçbir şey yapmıyor ve
+     * onTogglePopup hiç çağrılmıyordu. Adres gelirse popup oturumunu
+     * kendimiz açıp yüklüyoruz; adres boş gelirse yaygın popup.html
+     * desenini deniyoruz, o da olmazsa ayarlar sayfasına düşüyoruz.
+     */
+    private fun clickAction(addon: InstalledAddon, cached: CachedAction, openUrl: (String) -> Unit) {
         log("Eklenti popup'ı açılıyor: ${addon.name}")
-        runCatching { action.click() }.onFailure { log("Eklenti popup'ı açılamadı: ${it.message}") }
-        // Popup açılmadıysa ayarlar sayfasına düş.
+        val event = if (cached.isBrowserAction) {
+            "GeckoView:BrowserAction:Click"
+        } else {
+            "GeckoView:PageAction:Click"
+        }
+        val bundle = GeckoBundle(1)
+        bundle.putString("extensionId", addon.id)
+        var answered = false
+        runCatching {
+            EventDispatcher.getInstance().queryString(event, bundle).accept(
+                { uri ->
+                    answered = true
+                    if (!uri.isNullOrEmpty()) {
+                        log("Popup adresi alındı: $uri")
+                        if (!openPopupSession(addon, uri)) {
+                            fallbackToOptions(addon, openUrl, "Popup açılamadı")
+                        }
+                    } else {
+                        val guess = addon.ref.metaData?.baseUrl?.let { it + "popup.html" }
+                        if (!guess.isNullOrEmpty()) {
+                            log("Popup adresi boş geldi, popup.html deneniyor: $guess")
+                            if (!openPopupSession(addon, guess)) {
+                                fallbackToOptions(addon, openUrl, "Popup açılamadı")
+                            }
+                        } else {
+                            fallbackToOptions(addon, openUrl, "Popup adresi gelmedi")
+                        }
+                    }
+                },
+                { e ->
+                    answered = true
+                    log("Popup sorgu hatası: ${e?.message ?: "bilinmeyen hata"}")
+                    fallbackToOptions(addon, openUrl, "Popup sorgusu başarısız")
+                }
+            )
+        }.onFailure {
+            log("Popup sorgusu gönderilemedi: ${it.message}")
+            fallbackToOptions(addon, openUrl, "Popup sorgusu gönderilemedi")
+        }
+        // Native cevap hiç gelmezse bir süre bekleyip ayarlara düş.
         scope.launch {
-            delay(1500)
-            if (!popupShown && !addon.optionsPageUrl.isNullOrBlank()) {
-                log("Popup açılmadı, ayarlar sayfası açılıyor: ${addon.name}")
-                openUrl(addon.optionsPageUrl!!)
+            delay(4000)
+            if (!answered && !popupShown) {
+                fallbackToOptions(addon, openUrl, "Popup cevabı gelmedi")
             }
+        }
+    }
+
+    private fun openPopupSession(addon: InstalledAddon, uri: String): Boolean {
+        val session = org.mozilla.geckoview.GeckoSession()
+        try {
+            session.open(runtimeProvider())
+        } catch (e: Exception) {
+            log("Popup oturumu açılamadı: ${e.message}")
+            return false
+        }
+        runCatching { session.settings.isExtensionPopup = true }
+        popupShown = true
+        update { it.copy(activePopup = ActivePopup(addon.name, session)) }
+        runCatching { session.loadUri(uri) }.onFailure {
+            log("Popup adresi yüklenemedi: ${it.message}")
+            return false
+        }
+        return true
+    }
+
+    private fun fallbackToOptions(addon: InstalledAddon, openUrl: (String) -> Unit, reason: String) {
+        if (popupShown) return
+        if (!addon.optionsPageUrl.isNullOrBlank()) {
+            log("$reason, ayarlar sayfası açılıyor: ${addon.name}")
+            openUrl(addon.optionsPageUrl!!)
+        } else {
+            log("$reason ve ayarlar sayfası da yok: ${addon.name}")
         }
     }
 
