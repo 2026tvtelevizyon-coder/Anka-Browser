@@ -246,12 +246,37 @@ class AddonManager(private val runtimeProvider: () -> GeckoRuntime) {
 
     private fun openPopupSession(addon: InstalledAddon, uri: String): Boolean {
         val session = org.mozilla.geckoview.GeckoSession()
+        // Oturumun extension popup olarak işaretlenmesi şart: aksi halde
+        // eklenti popup'ı aktif sekmeyi bulamayıp beyaz açılıyor.
+        // Setter GeckoView 138'de package-private olduğu için reflection.
+        runCatching {
+            val settings = session.settings
+            val setter = settings.javaClass.getDeclaredMethod(
+                "setIsExtensionPopup",
+                java.lang.Boolean.TYPE
+            )
+            setter.isAccessible = true
+            setter.invoke(settings, true)
+            log("Popup isExtensionPopup işaretlendi: ${addon.name}")
+        }.onFailure {
+            log("isExtensionPopup ayarlanamadı: ${it.message}")
+        }
+        session.setProgressDelegate(object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(popupSession: GeckoSession, url: String) {
+                log("Popup sayfası açılıyor: $url")
+            }
+
+            override fun onPageStop(popupSession: GeckoSession, success: Boolean) {
+                log("Popup sayfası yüklendi (başarılı=$success): ${popupSession.uri ?: ""}")
+            }
+        })
         try {
             session.open(runtimeProvider())
         } catch (e: Exception) {
             log("Popup oturumu açılamadı: ${e.message}")
             return false
         }
+        runCatching { session.setActive(true) }
         popupShown = true
         update { it.copy(activePopup = ActivePopup(addon.name, session)) }
         runCatching { session.loadUri(uri) }.onFailure {
