@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.AllowOrDeny
-import org.mozilla.geckoview.EventDispatcher
-import org.mozilla.geckoview.GeckoBundle
+import org.mozilla.gecko.EventDispatcher
+import org.mozilla.gecko.util.GeckoBundle
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.WebExtension
