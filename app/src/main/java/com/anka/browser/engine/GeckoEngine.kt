@@ -158,6 +158,22 @@ class TabEngine(
                 }
             }
         }
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                perm: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int>? {
+                // DRM'li içerik (Widevine EME) için izin ver; diğer izinler
+                // varsayılan akışta (VALUE_PROMPT) kalır. İzin verilmezse
+                // requestMediaKeySystemAccess reddedilir ve DRM'li video
+                // oynatılamaz.
+                return if (perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS) {
+                    GeckoResult.fromValue(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW)
+                } else {
+                    GeckoResult.fromValue(GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT)
+                }
+            }
+        }
         // Not: GeckoView 138'de GeckoSession.DownloadDelegate / GeckoDownload
         // kaldırıldı (indirmeler WebExtension downloads API'sine taşındı).
         // Bu nedenle indirmeler bu sürümde motor üzerinden yakalanmıyor.
